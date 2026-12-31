@@ -5,6 +5,8 @@ on:
     branches: [ main, develop ]
   pull_request:
   workflow_dispatch:
+  # release.yml runs every check before it publishes.
+  workflow_call:
 
 permissions:
   contents: read
@@ -210,6 +212,11 @@ jobs:
 
       - name: Build
         run: bin/build-zip.sh
+
+      - name: Rehearse the WordPress.org release
+        run: |
+          command -v svn > /dev/null || { sudo apt-get update -q && sudo apt-get install -y -q subversion; }
+          bin/test-deploy-svn.sh
 
       # The artifact is itself a zip, so it is given the folder and not the zip.
       - uses: actions/upload-artifact@v4
