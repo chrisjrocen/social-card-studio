@@ -13,9 +13,11 @@ declare( strict_types=1 );
 namespace ChrxDigital\SocialCardStudio\Generation;
 
 use ChrxDigital\SocialCardStudio\Card\AltText;
+use ChrxDigital\SocialCardStudio\Card\CardDocument;
 use ChrxDigital\SocialCardStudio\Card\CardRecord;
 use ChrxDigital\SocialCardStudio\Card\CardRepository;
 use ChrxDigital\SocialCardStudio\Card\InputHasher;
+use ChrxDigital\SocialCardStudio\Card\Language;
 use ChrxDigital\SocialCardStudio\Card\RenderProfile;
 use ChrxDigital\SocialCardStudio\Card\TokenResolver;
 use ChrxDigital\SocialCardStudio\Render\FontResolver;
@@ -23,6 +25,7 @@ use ChrxDigital\SocialCardStudio\Render\MemoryGuard;
 use ChrxDigital\SocialCardStudio\Render\RenderContext;
 use ChrxDigital\SocialCardStudio\Render\RenderException;
 use ChrxDigital\SocialCardStudio\Render\RendererFactory;
+use ChrxDigital\SocialCardStudio\Render\RenderResult;
 use ChrxDigital\SocialCardStudio\Render\UnsupportedScriptException;
 use ChrxDigital\SocialCardStudio\Settings\Settings;
 use ChrxDigital\SocialCardStudio\Storage\CardStore;
@@ -129,6 +132,7 @@ final class CardGenerator {
 
 		if ( ! $force
 			&& null !== $existing
+			&& ! $this->repository->is_flagged_stale( $post_id )
 			&& $existing->input_hash() === $hash
 			&& $existing->exists( $this->store_directory() )
 		) {
@@ -197,24 +201,11 @@ final class CardGenerator {
 		}
 
 		try {
-			$result = $this->factory->create()->render(
-				$document,
-				new RenderContext(
-					$tokens,
-					$this->fonts,
-					$this->memory,
-					0,
-					(int) $this->settings->get( 'output.quality', 82 )
-				)
-			);
+			$result = $this->draw( $document, $tokens, 0 );
 		} catch ( \Throwable $e ) {
 			$this->log->error( 'Homepage card render failed: ' . $e->getMessage() );
 
 			return $this->failure( $e->getMessage() );
-		}
-
-		if ( null !== $stored ) {
-			$this->store->retire( $stored->file(), 0 );
 		}
 
 		$record = $this->store->write(
@@ -229,7 +220,13 @@ final class CardGenerator {
 		);
 
 		if ( null === $record ) {
+			$this->log->error( 'The homepage card could not be written to disk.' );
+
 			return $this->failure( 'The homepage card could not be written to disk.' );
+		}
+
+		if ( null !== $stored && $stored->file() !== $record->file() ) {
+			$this->store->retire( $stored->file(), 0 );
 		}
 
 		update_option( self::HOME_OPTION, $record->to_array(), false );
@@ -277,27 +274,17 @@ final class CardGenerator {
 			$document = $this->templates->get_or_fallback( $this->profile->template_for( $post_id ) );
 
 			if ( null === $document ) {
-				return $this->failure( 'No usable template is available.' );
+				return $this->failed_render( $post_id, 'no_template', 'No usable template is available.' );
 			}
 
-			$tokens = $this->tokens->for_post( $post_id );
+			list( $tokens, $result ) = Language::within(
+				$post_id,
+				function () use ( $document, $post_id ): array {
+					$tokens = $this->tokens->for_post( $post_id );
 
-			$result = $this->factory->create()->render(
-				$document,
-				new RenderContext(
-					$tokens,
-					$this->fonts,
-					$this->memory,
-					$post_id,
-					(int) $this->settings->get( 'output.quality', 82 )
-				)
+					return array( $tokens, $this->draw( $document, $tokens, $post_id ) );
+				}
 			);
-
-			// The superseded file stays on disk through the grace window, because
-			// platform caches still point at its URL (SPEC §5.3).
-			if ( null !== $existing && $existing->file() !== '' ) {
-				$this->store->retire( $existing->file(), $post_id );
-			}
 
 			$overrides = $this->repository->overrides( $post_id );
 
@@ -313,7 +300,14 @@ final class CardGenerator {
 			);
 
 			if ( null === $record ) {
-				return $this->failure( 'The card could not be written to disk.' );
+				return $this->failed_render( $post_id, 'not_writable', 'The card could not be written to disk.' );
+			}
+
+			// Retired only once its replacement exists. The superseded file stays on disk
+			// through the grace window, because platform caches still point at its URL
+			// (SPEC §5.3).
+			if ( null !== $existing && $existing->file() !== $record->file() ) {
+				$this->store->retire( $existing->file(), $post_id );
 			}
 
 			if ( $this->bridge->is_enabled() ) {
@@ -357,33 +351,11 @@ final class CardGenerator {
 				'rendered' => true,
 			);
 		} catch ( UnsupportedScriptException $e ) {
-			$this->log->record(
-				Log::TYPE_RENDER_ERROR,
-				Log::STATUS_ERROR,
-				array(
-					'post_id' => $post_id,
-					'mode'    => 'unsupported_script',
-					'message' => $e->getMessage(),
-				)
-			);
-
-			return $this->failure( $e->getMessage() );
+			return $this->failed_render( $post_id, 'unsupported_script', $e->getMessage() );
 		} catch ( RenderException $e ) {
-			$this->log->record(
-				Log::TYPE_RENDER_ERROR,
-				Log::STATUS_ERROR,
-				array(
-					'post_id' => $post_id,
-					'mode'    => $e->reason,
-					'message' => $e->getMessage(),
-				)
-			);
-
-			return $this->failure( $e->getMessage() );
+			return $this->failed_render( $post_id, $e->reason, $e->getMessage() );
 		} catch ( \Throwable $e ) {
-			$this->log->error( $e->getMessage(), array( 'post_id' => $post_id ) );
-
-			return $this->failure( $e->getMessage() );
+			return $this->failed_render( $post_id, 'unexpected', $e->getMessage() );
 		} finally {
 			$this->lock->release( $post_id );
 		}
@@ -398,6 +370,54 @@ final class CardGenerator {
 	 */
 	private function store_directory(): \ChrxDigital\SocialCardStudio\Storage\CardDirectory {
 		return new \ChrxDigital\SocialCardStudio\Storage\CardDirectory();
+	}
+
+	/**
+	 * Draws a document, after giving other code a chance to change it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param CardDocument          $document Template document.
+	 * @param array<string, string> $tokens   Resolved tokens.
+	 * @param int                   $post_id  Post ID, 0 for the site card.
+	 *
+	 * @return RenderResult Finished image.
+	 */
+	private function draw( CardDocument $document, array $tokens, int $post_id ): RenderResult {
+		return $this->factory->create()->render(
+			$this->profile->document( $document, $post_id ),
+			new RenderContext(
+				$tokens,
+				$this->fonts,
+				$this->memory,
+				$post_id,
+				(int) $this->settings->get( 'output.quality', 82 )
+			)
+		);
+	}
+
+	/**
+	 * Records a failed render where an administrator will see it.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $mode    Machine-readable reason.
+	 * @param string $message Human-readable reason.
+	 *
+	 * @return array{ok: bool, record: CardRecord|null, error: string, rendered: bool} Result.
+	 */
+	private function failed_render( int $post_id, string $mode, string $message ): array {
+		$this->repository->mark_failed( $post_id, $message );
+		$this->log->error(
+			$message,
+			array(
+				'post_id' => $post_id,
+				'mode'    => $mode,
+			)
+		);
+
+		return $this->failure( $message );
 	}
 
 	/**

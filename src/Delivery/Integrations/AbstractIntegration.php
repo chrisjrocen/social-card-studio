@@ -12,6 +12,7 @@ declare( strict_types=1 );
 namespace ChrxDigital\SocialCardStudio\Delivery\Integrations;
 
 use ChrxDigital\SocialCardStudio\Delivery\ImageResolver;
+use ChrxDigital\SocialCardStudio\Delivery\LazyOffer;
 use ChrxDigital\SocialCardStudio\Delivery\Priority;
 use ChrxDigital\SocialCardStudio\Delivery\ResolvedImage;
 use ChrxDigital\SocialCardStudio\Delivery\SeoIntegration;
@@ -36,28 +37,44 @@ abstract class AbstractIntegration implements SeoIntegration {
 	 * @since 0.1.0
 	 *
 	 * @param ImageResolver $resolver Fallback chain.
-	 * @param Priority      $priority Priority modes.
+	 * @param Priority      $priority Priority rule.
+	 * @param LazyOffer     $lazy     Endpoint offer, for ungenerated posts.
 	 */
 	public function __construct(
 		protected readonly ImageResolver $resolver,
-		protected readonly Priority $priority
+		protected readonly Priority $priority,
+		protected readonly LazyOffer $lazy
 	) {}
 
 	/**
-	 * The card to supply for the post being rendered, if any.
+	 * The card to supply for the view being rendered, if any.
 	 *
 	 * @since 0.1.0
 	 *
+	 * @param bool $has_image Whether the host plugin already has an image for this view.
+	 *
 	 * @return ResolvedImage|null Our card, or null to leave the host plugin alone.
 	 */
-	protected function card_for_current(): ?ResolvedImage {
+	protected function card_for_current( bool $has_image = true ): ?ResolvedImage {
 		$post_id = $this->current_post_id();
 
 		if ( $post_id <= 0 ) {
-			return null;
+			/*
+			 * A front page that lists posts has no post meta to say whether a human
+			 * chose its image, so the site card only ever fills a gap there.
+			 */
+			if ( $has_image || ! is_front_page() || ! $this->priority->should_supply( 0, false ) ) {
+				return null;
+			}
+
+			$site = $this->resolver->resolve( 0, false );
+
+			return null !== $site && $site->is_card() ? $site : null;
 		}
 
-		if ( ! $this->priority->should_supply( $post_id, $this->has_manual_image( $post_id ) ) ) {
+		$manual = $this->has_manual_image( $post_id );
+
+		if ( ! $this->priority->should_supply( $post_id, $manual ) ) {
 			return null;
 		}
 
@@ -65,6 +82,16 @@ abstract class AbstractIntegration implements SeoIntegration {
 		// were allowed, the priority rule could hand the plugin back the very
 		// image it already had, which looks like the setting doing nothing.
 		$resolved = $this->resolver->resolve( $post_id, false );
+
+		if ( null !== $resolved && in_array( $resolved->step, array( ResolvedImage::STEP_FRESH, ResolvedImage::STEP_STALE ), true ) ) {
+			return $resolved;
+		}
+
+		$offer = $this->lazy->for_post( $post_id, $manual );
+
+		if ( null !== $offer ) {
+			return $offer;
+		}
 
 		return null !== $resolved && $resolved->is_card() ? $resolved : null;
 	}

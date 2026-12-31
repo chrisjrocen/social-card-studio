@@ -1,6 +1,6 @@
 {
 	"name": "social-card-studio-editor",
-	"version": "0.1.0",
+	"version": "1.0.0",
 	"private": true,
 	"description": "Editor sources for Social Card Studio, including the JavaScript twin of the shared text layout engine.",
 	"license": "GPL-2.0-or-later",
@@ -12,6 +12,7 @@
 		"lint:js": "wp-scripts lint-js src"
 	},
 	"devDependencies": {
-		"@wordpress/scripts": "^30.27.0"
+		"@wordpress/scripts": "^30.27.0",
+		"typescript": "~5.9.0"
 	}
 }

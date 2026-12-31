@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  * It owns the top-level menu, so the plugin opens on the thing most admins came to
  * change rather than on a server report.
  *
- * @since 0.2.0
+ * @since 1.0.0
  */
 final class DesignPage {
 
@@ -61,7 +61,7 @@ final class DesignPage {
 	/**
 	 * Constructor.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param Settings         $settings  Plugin settings.
 	 * @param TemplateRegistry $templates Preset templates.
@@ -82,7 +82,7 @@ final class DesignPage {
 	/**
 	 * Registers the screen, its save action and its assets.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -95,7 +95,7 @@ final class DesignPage {
 	/**
 	 * Adds the top-level menu and its first submenu entry.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -124,7 +124,7 @@ final class DesignPage {
 	/**
 	 * Enqueues the preview script on this screen only.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $hook_suffix Current admin page.
 	 *
@@ -146,14 +146,14 @@ final class DesignPage {
 			true
 		);
 
-		wp_set_script_translations( self::HANDLE, 'social-card-studio', rtrim( SCSTUDIO_DIR, '/' ) . '/languages' );
+		wp_set_script_translations( self::HANDLE, 'social-card-studio' );
 		wp_localize_script( self::HANDLE, 'scstudioDesign', $this->script_data() );
 	}
 
 	/**
 	 * Saves the form.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -228,7 +228,7 @@ final class DesignPage {
 	/**
 	 * Renders the screen.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -261,7 +261,7 @@ final class DesignPage {
 	/**
 	 * Renders whichever notice the last save produced.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -313,7 +313,7 @@ final class DesignPage {
 	/**
 	 * Renders "N cards are now out of date" with a one-click regenerate.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -359,7 +359,7 @@ final class DesignPage {
 	/**
 	 * Warns when no renderer is available, since every preview would fail.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -379,7 +379,7 @@ final class DesignPage {
 	/**
 	 * Renders the "Preview with" post picker.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -406,7 +406,7 @@ final class DesignPage {
 	/**
 	 * Renders the post card section: preview, gallery and per-type overrides.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -435,14 +435,17 @@ final class DesignPage {
 
 		foreach ( $this->template_choices() as $id => $label ) {
 			printf(
-				'<label class="scstudio-gallery__item"><input type="radio" name="default_template" value="%1$s"%2$s /><span class="scstudio-gallery__thumb" data-template="%1$s"></span><span class="scstudio-gallery__label">%3$s</span></label>',
+				'<label class="scstudio-gallery__item"><input type="radio" name="default_template" value="%1$s"%2$s%4$s /><span class="scstudio-gallery__thumb" data-template="%1$s"></span><span class="scstudio-gallery__label">%3$s</span></label>',
 				esc_attr( $id ),
 				checked( $default, $id, false ),
-				esc_html( $label )
+				esc_html( $label ),
+				disabled( $this->settings->is_locked( 'default_template' ), true, false )
 			);
 		}
 
 		echo '</fieldset>';
+
+		LockNote::render( $this->settings, 'default_template' );
 
 		$this->render_per_type();
 	}
@@ -450,7 +453,7 @@ final class DesignPage {
 	/**
 	 * Renders the per-post-type override table.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -491,7 +494,7 @@ final class DesignPage {
 	/**
 	 * Renders the site card section.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -530,7 +533,7 @@ final class DesignPage {
 	/**
 	 * Renders accent, alt text and quality.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -540,24 +543,33 @@ final class DesignPage {
 
 		echo '<tr><th scope="row"><label for="scstudio-accent">' . esc_html__( 'Accent colour', 'social-card-studio' ) . '</label></th><td>';
 		printf(
-			'<input type="text" id="scstudio-accent" name="accent" class="scstudio-color" value="%s" data-default-color="#2563EB" />',
-			esc_attr( (string) $this->settings->get( 'brand.accent', '#2563EB' ) )
+			'<input type="text" id="scstudio-accent" name="accent" class="scstudio-color" value="%s" data-default-color="#2563EB"%s />',
+			esc_attr( (string) $this->settings->get( 'brand.accent', '#2563EB' ) ),
+			disabled( $this->settings->is_locked( 'brand.accent' ), true, false )
 		);
+
+		LockNote::render( $this->settings, 'brand.accent' );
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row"><label for="scstudio-alt">' . esc_html__( 'Alt text', 'social-card-studio' ) . '</label></th><td>';
 		printf(
-			'<input type="text" id="scstudio-alt" name="alt_text_pattern" class="regular-text" maxlength="200" value="%s" />',
-			esc_attr( (string) $this->settings->get( 'alt_text_pattern', '' ) )
+			'<input type="text" id="scstudio-alt" name="alt_text_pattern" class="regular-text" maxlength="200" value="%s"%s />',
+			esc_attr( (string) $this->settings->get( 'alt_text_pattern', '' ) ),
+			disabled( $this->settings->is_locked( 'alt_text_pattern' ), true, false )
 		);
+
+		LockNote::render( $this->settings, 'alt_text_pattern' );
 		echo '<p class="description">' . esc_html__( 'Tokens: {{headline}}, {{site_name}}, {{author_name}}, {{primary_term}}, {{excerpt}}. Authors can still write their own per post.', 'social-card-studio' ) . '</p>';
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row"><label for="scstudio-quality">' . esc_html__( 'Image quality', 'social-card-studio' ) . '</label></th><td>';
 		printf(
-			'<input type="number" id="scstudio-quality" name="quality" min="40" max="100" step="1" class="small-text" value="%d" />',
-			(int) $this->settings->get( 'output.quality', 82 )
+			'<input type="number" id="scstudio-quality" name="quality" min="40" max="100" step="1" class="small-text" value="%d"%s />',
+			(int) $this->settings->get( 'output.quality', 82 ),
+			disabled( $this->settings->is_locked( 'output.quality' ), true, false )
 		);
+
+		LockNote::render( $this->settings, 'output.quality' );
 		echo '<p class="description">' . esc_html__( 'JPEG quality, 40–100. Higher looks sharper and makes a larger file; 82 suits most sites.', 'social-card-studio' ) . '</p>';
 		echo '</td></tr>';
 
@@ -567,7 +579,7 @@ final class DesignPage {
 	/**
 	 * Renders an empty preview frame the script fills in.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $card Either 'post' or 'site'.
 	 *
@@ -584,7 +596,7 @@ final class DesignPage {
 	/**
 	 * Reads one posted template, keeping the stored one when the post is invalid.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $field    Form field name.
 	 * @param string $fallback Value to keep.
@@ -604,19 +616,18 @@ final class DesignPage {
 	 * Only enabled types and known templates are kept, and "use the default" is
 	 * stored as absence, so disabling a post type drops its override on the next save.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Template identifiers keyed by post type.
 	 */
 	private function posted_per_type(): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in handle().
-		$raw      = isset( $_POST['per_type_template'] ) ? (array) wp_unslash( $_POST['per_type_template'] ) : array();
+		$raw      = isset( $_POST['per_type_template'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['per_type_template'] ) ) : array();
 		$enabled  = $this->enabled_types();
 		$per_type = array();
 
 		foreach ( $raw as $type => $template ) {
-			$type     = sanitize_key( (string) $type );
-			$template = sanitize_key( (string) $template );
+			$type = sanitize_key( (string) $type );
 
 			if ( isset( $enabled[ $type ] ) && '' !== $template && $this->templates->exists( $template ) ) {
 				$per_type[ $type ] = $template;
@@ -629,7 +640,7 @@ final class DesignPage {
 	/**
 	 * Presets in gallery order, labelled.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Labels keyed by template identifier.
 	 */
@@ -646,7 +657,7 @@ final class DesignPage {
 	/**
 	 * Enabled post types that still exist, keyed by name.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Plural labels keyed by post type name.
 	 */
@@ -667,7 +678,7 @@ final class DesignPage {
 	/**
 	 * Recent published posts to preview with.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<int, array{id: int, title: string, type: string, typeLabel: string, ownTemplate: string}> Posts, newest first.
 	 */
@@ -722,7 +733,7 @@ final class DesignPage {
 	/**
 	 * Data the preview script needs.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, mixed> Localised data.
 	 */

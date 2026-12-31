@@ -101,13 +101,43 @@ final class Str {
 		}
 
 		$cut   = mb_substr( $text, 0, $length );
-		$space = mb_strrpos( $cut, ' ' );
+		$space = strrpos( $cut, ' ' );
 
 		if ( false !== $space && $space > 0 ) {
-			$cut = mb_substr( $cut, 0, $space );
+			$cut = substr( $cut, 0, $space );
 		}
 
-		return rtrim( $cut, " \t\n\r\0\x0B,.;:—-" ) . $append;
+		// Not rtrim(): it strips bytes, and the dash shares its bytes with other letters.
+		return (string) preg_replace( '/[\s,.;:—-]+$/u', '', $cut ) . $append;
+	}
+
+	/**
+	 * Returns the Unicode codepoint of one valid UTF-8 character.
+	 *
+	 * Decoded here because mb_ord() needs the mbstring extension, which WordPress
+	 * does not require and only stands in for from version 7.1.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $character One character.
+	 *
+	 * @return int Codepoint.
+	 */
+	public static function codepoint( string $character ): int {
+		$lead = ord( $character );
+
+		if ( $lead < 0x80 ) {
+			return $lead;
+		}
+
+		$length    = strlen( $character );
+		$codepoint = $lead & ( 0x7F >> $length );
+
+		for ( $i = 1; $i < $length; $i++ ) {
+			$codepoint = ( $codepoint << 6 ) | ( ord( $character[ $i ] ) & 0x3F );
+		}
+
+		return $codepoint;
 	}
 
 	/**

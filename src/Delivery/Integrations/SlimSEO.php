@@ -87,51 +87,87 @@ final class SlimSEO extends AbstractIntegration {
 			return '';
 		}
 
-		return trim( (string) ( $data['facebook_image'] ?? $data['twitter_image'] ?? '' ) );
+		// Not a null check: Slim SEO stores an empty string for a field left blank.
+		$facebook = trim( (string) ( $data['facebook_image'] ?? '' ) );
+
+		return '' !== $facebook ? $facebook : trim( (string) ( $data['twitter_image'] ?? '' ) );
 	}
 
 	/**
 	 * Registers Slim SEO's filters.
+	 *
+	 * `slim_seo_open_graph_tags` lists property names, not values. Values go through
+	 * one filter per property.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @return void
 	 */
 	public function hook(): void {
-		add_filter( 'slim_seo_open_graph_tags', array( $this, 'filter_tags' ), 20, 1 );
+		add_filter( 'slim_seo_open_graph_image', array( $this, 'filter_image' ), 20, 1 );
+		add_filter( 'slim_seo_open_graph_image_width', array( $this, 'filter_width' ), 20, 1 );
+		add_filter( 'slim_seo_open_graph_image_height', array( $this, 'filter_height' ), 20, 1 );
+		add_filter( 'slim_seo_open_graph_image_alt', array( $this, 'filter_alt' ), 20, 1 );
+		add_filter( 'slim_seo_twitter_card_image', array( $this, 'filter_image' ), 20, 1 );
 	}
 
 	/**
-	 * Replaces the image tags.
+	 * Replaces the image URL.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
-	 * @param mixed $tags Incoming tags.
+	 * @param mixed $image Incoming URL.
 	 *
-	 * @return mixed Filtered tags.
+	 * @return mixed Our card URL, or the incoming value.
 	 */
-	public function filter_tags( $tags ) {
-		if ( ! is_array( $tags ) ) {
-			return $tags;
-		}
+	public function filter_image( $image ) {
+		$card = $this->card_for_current( ! empty( $image ) );
 
-		$card = $this->card_for_current();
+		return null === $card ? $image : $card->url;
+	}
 
-		if ( null === $card ) {
-			return $tags;
-		}
+	/**
+	 * Reports our card's width.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $width Incoming width.
+	 *
+	 * @return mixed Our width, or the incoming value.
+	 */
+	public function filter_width( $width ) {
+		$card = $this->card_for_current( ! empty( $width ) );
 
-		$tags['og:image'] = $card->url;
+		return null === $card || ! $card->has_dimensions() ? $width : $card->width;
+	}
 
-		if ( $card->has_dimensions() ) {
-			$tags['og:image:width']  = $card->width;
-			$tags['og:image:height'] = $card->height;
-		}
+	/**
+	 * Reports our card's height.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $height Incoming height.
+	 *
+	 * @return mixed Our height, or the incoming value.
+	 */
+	public function filter_height( $height ) {
+		$card = $this->card_for_current( ! empty( $height ) );
 
-		if ( isset( $tags['twitter:image'] ) ) {
-			$tags['twitter:image'] = $card->url;
-		}
+		return null === $card || ! $card->has_dimensions() ? $height : $card->height;
+	}
 
-		return $tags;
+	/**
+	 * Reports our card's alt text.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $alt Incoming alt text.
+	 *
+	 * @return mixed Our alt text, or the incoming value.
+	 */
+	public function filter_alt( $alt ) {
+		$card = $this->card_for_current( ! empty( $alt ) );
+
+		return null === $card ? $alt : $card->alt;
 	}
 }

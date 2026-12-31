@@ -22,6 +22,8 @@ use ChrxDigital\SocialCardStudio\Support\Str;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught by the generator and logged; escaped wherever the log is shown.
+
 /**
  * Walks the layer list once, delegating each primitive to the engine.
  *
@@ -462,6 +464,15 @@ abstract class AbstractRenderer implements Renderer {
 			(int) ( $declared['weight'] ?? 400 ),
 			(string) ( $declared['family'] ?? '' )
 		);
+
+		$covered = $context->fonts->cover( $font, $text );
+
+		if ( $covered['text'] !== $text ) {
+			$context->degrade( 'characters_dropped' );
+		}
+
+		$font = $covered['font'];
+		$text = $covered['text'];
 
 		$engine = new TextLayout( $this->metrics() );
 		$layout = $engine->layout( $text, LayoutSpec::from_layer( $layer ), $font );

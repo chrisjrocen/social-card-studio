@@ -38,6 +38,11 @@ final class PostListColumn {
 	public const FILTER_VAR = 'scstudio_status';
 
 	/**
+	 * Shown instead of the stored status when the last attempt went wrong.
+	 */
+	public const STATUS_FAILED = 'failed';
+
+	/**
 	 * Constructor.
 	 *
 	 * @since 0.1.0
@@ -123,13 +128,15 @@ final class PostListColumn {
 			);
 		}
 
-		$badge = $this->badge( $status );
+		$failure = $this->shown_failure( $post_id, $status );
+		$badge   = $this->badge( '' !== $failure ? self::STATUS_FAILED : $status );
 
 		printf(
-			'<span style="display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;background:%s;color:%s">%s</span>',
+			'<span title="%4$s" style="display:inline-block;padding:1px 8px;border-radius:9px;font-size:11px;background:%1$s;color:%2$s">%3$s</span>',
 			esc_attr( $badge['background'] ),
 			esc_attr( $badge['color'] ),
-			esc_html( $badge['label'] )
+			esc_html( $badge['label'] ),
+			esc_attr( $failure )
 		);
 	}
 
@@ -173,6 +180,7 @@ final class PostListColumn {
 			''                              => __( 'All social cards', 'social-card-studio' ),
 			CardRepository::STATUS_NONE     => __( 'No card yet', 'social-card-studio' ),
 			CardRepository::STATUS_STALE    => __( 'Needs regenerating', 'social-card-studio' ),
+			self::STATUS_FAILED             => __( 'Failed', 'social-card-studio' ),
 			CardRepository::STATUS_CURRENT  => __( 'Up to date', 'social-card-studio' ),
 			CardRepository::STATUS_DISABLED => __( 'Switched off', 'social-card-studio' ),
 		);
@@ -229,7 +237,14 @@ final class PostListColumn {
 		) as $post_id ) {
 			$post = get_post( (int) $post_id );
 
-			if ( $post instanceof WP_Post && $wanted === $this->repository->status( $post ) ) {
+			if ( ! $post instanceof WP_Post ) {
+				continue;
+			}
+
+			$status = $this->repository->status( $post );
+			$status = '' !== $this->shown_failure( $post->ID, $status ) ? self::STATUS_FAILED : $status;
+
+			if ( $wanted === $status ) {
 				$ids[] = (int) $post_id;
 			}
 		}
@@ -319,6 +334,25 @@ final class PostListColumn {
 	}
 
 	/**
+	 * The failure to show for a post, if it is still relevant.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $status  Stored status.
+	 *
+	 * @return string Message, or empty.
+	 */
+	private function shown_failure( int $post_id, string $status ): string {
+		// A card that is current or switched off has nothing left to fix.
+		if ( in_array( $status, array( CardRepository::STATUS_CURRENT, CardRepository::STATUS_DISABLED ), true ) ) {
+			return '';
+		}
+
+		return $this->repository->failure( $post_id );
+	}
+
+	/**
 	 * The badge for a status.
 	 *
 	 * @since 0.1.0
@@ -329,6 +363,11 @@ final class PostListColumn {
 	 */
 	private function badge( string $status ): array {
 		return match ( $status ) {
+			self::STATUS_FAILED             => array(
+				'label'      => __( 'Failed', 'social-card-studio' ),
+				'background' => '#fcf0f1',
+				'color'      => '#8a2424',
+			),
 			CardRepository::STATUS_CURRENT  => array(
 				'label'      => __( 'Up to date', 'social-card-studio' ),
 				'background' => '#edfaef',

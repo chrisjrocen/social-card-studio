@@ -14,6 +14,7 @@ namespace ChrxDigital\SocialCardStudio\Generation;
 
 use ChrxDigital\SocialCardStudio\Card\CardRepository;
 use ChrxDigital\SocialCardStudio\Settings\Settings;
+use ChrxDigital\SocialCardStudio\Storage\Lifecycle;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -55,7 +56,13 @@ final class OnPublish {
 	public function register(): void {
 		add_action( 'transition_post_status', array( $this, 'on_transition' ), 10, 3 );
 		add_action( 'post_updated', array( $this, 'on_updated' ), 10, 3 );
+		add_action( 'added_post_meta', array( $this, 'on_meta_changed' ), 10, 3 );
+		add_action( 'updated_post_meta', array( $this, 'on_meta_changed' ), 10, 3 );
+		add_action( 'deleted_post_meta', array( $this, 'on_meta_changed' ), 10, 3 );
+		add_action( 'set_object_terms', array( $this, 'on_terms_changed' ), 10, 6 );
 		add_action( 'scstudio_settings_changed', array( $this, 'on_settings_changed' ) );
+		// Covers what saves no plugin setting: a new install, a renamed site, a new logo.
+		add_action( Lifecycle::CRON_HOOK, array( $this, 'on_settings_changed' ) );
 	}
 
 	/**
@@ -104,6 +111,78 @@ final class OnPublish {
 		}
 
 		$this->maybe_enqueue( $after );
+	}
+
+	/**
+	 * Handles meta that feeds the card.
+	 *
+	 * A new featured image or a new primary category changes no post field, so
+	 * post_updated alone would leave the old picture on the card.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int|int[] $meta_id Meta row ID, or IDs when deleting.
+	 * @param int       $post_id Post ID.
+	 * @param string    $key     Meta key.
+	 *
+	 * @return void
+	 */
+	public function on_meta_changed( $meta_id, $post_id, $key ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Core's hook signature.
+		$key = (string) $key;
+
+		$feeds_card = in_array( $key, array( '_thumbnail_id', CardRepository::META_OVERRIDES, CardRepository::META_DISABLED ), true )
+			|| str_starts_with( $key, '_yoast_wpseo_primary_' )
+			|| str_starts_with( $key, 'rank_math_primary_' );
+
+		if ( $feeds_card ) {
+			$this->enqueue_by_id( (int) $post_id );
+		}
+	}
+
+	/**
+	 * Handles a changed category, which most presets print.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int               $post_id    Object ID.
+	 * @param array<int, mixed> $terms      Terms as passed in.
+	 * @param int[]             $tt_ids     New term taxonomy IDs.
+	 * @param string            $taxonomy   Taxonomy.
+	 * @param bool              $append     Whether terms were appended.
+	 * @param int[]             $old_tt_ids Previous term taxonomy IDs.
+	 *
+	 * @return void
+	 */
+	public function on_terms_changed( $post_id, $terms, $tt_ids, $taxonomy, $append, $old_tt_ids ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- Core's hook signature.
+		$new = array_map( 'intval', (array) $tt_ids );
+		$old = array_map( 'intval', (array) $old_tt_ids );
+
+		if ( array() === array_diff( $new, $old ) && ( $append || array() === array_diff( $old, $new ) ) ) {
+			return;
+		}
+
+		$object = get_taxonomy( (string) $taxonomy );
+
+		if ( false !== $object && $object->public && $object->hierarchical ) {
+			$this->enqueue_by_id( (int) $post_id );
+		}
+	}
+
+	/**
+	 * Queues a published post by ID.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Post ID.
+	 *
+	 * @return void
+	 */
+	private function enqueue_by_id( int $post_id ): void {
+		$post = get_post( $post_id );
+
+		if ( $post instanceof WP_Post ) {
+			$this->maybe_enqueue( $post );
+		}
 	}
 
 	/**

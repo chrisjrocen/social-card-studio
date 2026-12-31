@@ -16,8 +16,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Catalogue of the fonts shipped with the plugin.
  *
- * All three are SIL OFL 1.1, subsetted to Latin and Latin-Ext, with their licence
- * files committed alongside them. They exist so the chain in SPEC §6.1 always has a
+ * All three are SIL OFL 1.1, subsetted to the Latin (including Vietnamese and
+ * African letters), Cyrillic and Greek alphabets, with their licence files committed alongside them. They exist so the chain in SPEC §6.1 always has a
  * step that cannot fail: a card renderer that falls back to nothing renders tofu.
  *
  * @since 0.1.0

@@ -95,7 +95,7 @@ final class BackfillPage {
 		switch ( $action ) {
 			case 'dry_run':
 				$counts = $this->backfill->dry_run( $filters );
-				set_transient( 'scstudio_dry_run', $counts, 5 * MINUTE_IN_SECONDS );
+				set_transient( 'scstudio_dry_run', array_merge( $counts, array( 'filters' => $filters ) ), 5 * MINUTE_IN_SECONDS );
 				$notice = 'dry_run';
 				break;
 
@@ -210,9 +210,9 @@ final class BackfillPage {
 		}
 
 		$messages = array(
-			'started'   => __( 'Backfill started. Cards are being drawn in the background.', 'social-card-studio' ),
-			'cancelled' => __( 'Backfill cancelled. You can resume it from where it stopped.', 'social-card-studio' ),
-			'resumed'   => __( 'Backfill resumed.', 'social-card-studio' ),
+			'started'   => __( 'Bulk run started. Cards are being drawn in the background.', 'social-card-studio' ),
+			'cancelled' => __( 'Bulk run cancelled. You can resume it from where it stopped.', 'social-card-studio' ),
+			'resumed'   => __( 'Bulk run resumed.', 'social-card-studio' ),
 			'cleared'   => __( 'Backfill cleared.', 'social-card-studio' ),
 		);
 
@@ -389,6 +389,19 @@ final class BackfillPage {
 			)
 		);
 
+		// After a dry run, keep its choices: "Start" must cover what was just counted.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Chooses which form values to show.
+		$dry_run = 'dry_run' === sanitize_key( wp_unslash( (string) ( $_GET['scstudio_notice'] ?? '' ) ) ) ? get_transient( 'scstudio_dry_run' ) : false;
+		$filters = array_merge(
+			array(
+				'post_types' => $enabled,
+				'after'      => '',
+				'before'     => '',
+				'scope'      => Backfill::SCOPE_MISSING,
+			),
+			is_array( $dry_run ) ? (array) ( $dry_run['filters'] ?? array() ) : array()
+		);
+
 		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'scstudio_backfill' );
 		echo '<input type="hidden" name="action" value="scstudio_backfill" />';
@@ -404,8 +417,9 @@ final class BackfillPage {
 			}
 
 			printf(
-				'<label style="margin-right:12px"><input type="checkbox" name="post_types[]" value="%s" checked /> %s</label>',
+				'<label style="margin-right:12px"><input type="checkbox" name="post_types[]" value="%s"%s /> %s</label>',
 				esc_attr( $type->name ),
+				checked( in_array( $type->name, (array) $filters['post_types'], true ), true, false ),
 				esc_html( $type->labels->name )
 			);
 		}
@@ -420,7 +434,12 @@ final class BackfillPage {
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row">' . esc_html__( 'Published between', 'social-card-studio' ) . '</th><td>';
-		echo '<input type="date" name="after" /> ' . esc_html__( 'and', 'social-card-studio' ) . ' <input type="date" name="before" />';
+		printf(
+			'<input type="date" name="after" value="%s" /> %s <input type="date" name="before" value="%s" />',
+			esc_attr( (string) $filters['after'] ),
+			esc_html__( 'and', 'social-card-studio' ),
+			esc_attr( (string) $filters['before'] )
+		);
 		echo '<p class="description">' . esc_html__( 'Leave both empty to cover everything.', 'social-card-studio' ) . '</p>';
 		echo '</td></tr>';
 
@@ -436,7 +455,7 @@ final class BackfillPage {
 			printf(
 				'<label style="display:block;margin-bottom:4px"><input type="radio" name="scope" value="%s"%s /> %s</label>',
 				esc_attr( $value ),
-				checked( Backfill::SCOPE_MISSING === $value, true, false ),
+				checked( $filters['scope'], $value, false ),
 				esc_html( $label )
 			);
 		}
@@ -462,10 +481,10 @@ final class BackfillPage {
 	private function filters_from_request(): array {
 		// Nonce verified by the caller.
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		$types = isset( $_POST['post_types'] ) ? (array) wp_unslash( $_POST['post_types'] ) : array();
+		$types = isset( $_POST['post_types'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['post_types'] ) ) : array();
 
 		return array(
-			'post_types' => array_values( array_filter( array_map( 'sanitize_key', $types ) ) ),
+			'post_types' => array_values( array_filter( $types ) ),
 			'after'      => isset( $_POST['after'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['after'] ) ) : '',
 			'before'     => isset( $_POST['before'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['before'] ) ) : '',
 			'scope'      => isset( $_POST['scope'] ) ? sanitize_key( wp_unslash( (string) $_POST['scope'] ) ) : Backfill::SCOPE_MISSING,

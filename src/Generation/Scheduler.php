@@ -30,6 +30,11 @@ final class Scheduler {
 
 	public const GROUP = 'social-card-studio';
 
+	/**
+	 * How late an action may be before the queue is considered stuck.
+	 */
+	private const LATE_AFTER = 15 * MINUTE_IN_SECONDS;
+
 	public const HOOK_GENERATE = 'scstudio_generate_card';
 	public const HOOK_BACKFILL = 'scstudio_backfill_batch';
 	public const HOOK_HOME     = 'scstudio_generate_home_card';
@@ -166,7 +171,9 @@ final class Scheduler {
 	 */
 	public function cancel_backfill(): void {
 		if ( $this->is_available() && function_exists( 'as_unschedule_all_actions' ) ) {
-			as_unschedule_all_actions( self::HOOK_BACKFILL, array(), self::GROUP );
+			// By hook alone. Adding the group makes Action Scheduler match the empty
+			// argument list too, and every backfill action has arguments.
+			as_unschedule_all_actions( self::HOOK_BACKFILL );
 
 			return;
 		}
@@ -184,7 +191,7 @@ final class Scheduler {
 	public function cancel_all(): void {
 		if ( $this->is_available() && function_exists( 'as_unschedule_all_actions' ) ) {
 			foreach ( array( self::HOOK_GENERATE, self::HOOK_BACKFILL, self::HOOK_HOME ) as $hook ) {
-				as_unschedule_all_actions( $hook, array(), self::GROUP );
+				as_unschedule_all_actions( $hook );
 			}
 
 			return;
@@ -220,6 +227,83 @@ final class Scheduler {
 	}
 
 	/**
+	 * How the queue has been behaving.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return array{last_run: int, overdue: int} Time of the last completed action, and how many are late.
+	 */
+	public function health(): array {
+		if ( ! $this->is_available() || ! function_exists( 'as_get_scheduled_actions' ) ) {
+			$late = 0;
+
+			foreach ( array( self::HOOK_GENERATE, self::HOOK_BACKFILL, self::HOOK_HOME ) as $hook ) {
+				$late += $this->overdue_cron( $hook );
+			}
+
+			return array(
+				'last_run' => 0,
+				'overdue'  => $late,
+			);
+		}
+
+		$last = as_get_scheduled_actions(
+			array(
+				'group'    => self::GROUP,
+				'status'   => \ActionScheduler_Store::STATUS_COMPLETE,
+				'orderby'  => 'modified',
+				'order'    => 'DESC',
+				'per_page' => 1,
+			),
+			'ids'
+		);
+
+		$overdue = as_get_scheduled_actions(
+			array(
+				'group'        => self::GROUP,
+				'status'       => \ActionScheduler_Store::STATUS_PENDING,
+				'date'         => time() - self::LATE_AFTER,
+				'date_compare' => '<=',
+				'per_page'     => 500,
+			),
+			'ids'
+		);
+
+		$last_run = 0;
+
+		if ( array() !== $last ) {
+			// For a completed action the store reports when it was last attempted.
+			$last_run = \ActionScheduler_Store::instance()->get_date( (string) reset( $last ) )->getTimestamp();
+		}
+
+		return array(
+			'last_run' => $last_run,
+			'overdue'  => count( $overdue ),
+		);
+	}
+
+	/**
+	 * Counts late WP-Cron events for a hook.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $hook Hook name.
+	 *
+	 * @return int Late events.
+	 */
+	private function overdue_cron( string $hook ): int {
+		$late = 0;
+
+		foreach ( _get_cron_array() as $time => $events ) {
+			if ( $time < time() - self::LATE_AFTER && isset( $events[ $hook ] ) ) {
+				$late += count( $events[ $hook ] );
+			}
+		}
+
+		return $late;
+	}
+
+	/**
 	 * Schedules through WP-Cron.
 	 *
 	 * @since 0.1.0
@@ -250,6 +334,7 @@ final class Scheduler {
 	 * @return void
 	 */
 	private function clear_cron( string $hook ): void {
-		wp_clear_scheduled_hook( $hook );
+		// wp_clear_scheduled_hook() only clears events with matching arguments.
+		wp_unschedule_hook( $hook );
 	}
 }

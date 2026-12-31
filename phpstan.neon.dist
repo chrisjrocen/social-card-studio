@@ -10,6 +10,8 @@ parameters:
 	# the symbols this plugin touches are scanned: pointing PHPStan at the whole
 	# package exhausts a 1 GB limit walking its bundled libraries.
 	scanFiles:
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-stubs.php
+		- vendor/php-stubs/wp-cli-stubs/wp-cli-commands-stubs.php
 		- vendor/woocommerce/action-scheduler/functions.php
 		- vendor/woocommerce/action-scheduler/classes/abstracts/ActionScheduler_Store.php
 		- vendor/woocommerce/action-scheduler/classes/ActionScheduler_Versions.php

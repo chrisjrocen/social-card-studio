@@ -30,6 +30,11 @@ final class CardRepository {
 	public const META_OVERRIDES = '_scstudio_overrides';
 
 	/**
+	 * Why the last render failed; absent once one succeeds.
+	 */
+	public const META_FAILED = '_scstudio_failed';
+
+	/**
 	 * The override fields an author can set, with their length limits.
 	 *
 	 * One list, because it is simultaneously the editor panel's field set, the classic
@@ -230,6 +235,47 @@ final class CardRepository {
 	public function save( int $post_id, CardRecord $record ): void {
 		update_post_meta( $post_id, self::META_CARD, $record->to_array() );
 		delete_post_meta( $post_id, self::META_STALE );
+		delete_post_meta( $post_id, self::META_FAILED );
+	}
+
+	/**
+	 * Records why a render failed.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int    $post_id Post ID.
+	 * @param string $message Failure message.
+	 *
+	 * @return void
+	 */
+	public function mark_failed( int $post_id, string $message ): void {
+		update_post_meta( $post_id, self::META_FAILED, wp_slash( mb_substr( $message, 0, 500 ) ) );
+	}
+
+	/**
+	 * Why the last render failed.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Post ID.
+	 *
+	 * @return string Message, or empty when it did not.
+	 */
+	public function failure( int $post_id ): string {
+		return (string) get_post_meta( $post_id, self::META_FAILED, true );
+	}
+
+	/**
+	 * Whether something other than the inputs made this card out of date.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $post_id Post ID.
+	 *
+	 * @return bool True when flagged.
+	 */
+	public function is_flagged_stale( int $post_id ): bool {
+		return (bool) get_post_meta( $post_id, self::META_STALE, true );
 	}
 
 	/**
@@ -242,7 +288,7 @@ final class CardRepository {
 	 * @return void
 	 */
 	public function delete( int $post_id ): void {
-		foreach ( array( self::META_CARD, self::META_STALE ) as $key ) {
+		foreach ( array( self::META_CARD, self::META_STALE, self::META_FAILED ) as $key ) {
 			delete_post_meta( $post_id, $key );
 		}
 	}
@@ -273,6 +319,22 @@ final class CardRepository {
 	 */
 	public function is_disabled( int $post_id ): bool {
 		return (bool) get_post_meta( $post_id, self::META_DISABLED, true );
+	}
+
+	/**
+	 * Every post that has a card record.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return int[] Post IDs.
+	 */
+	public function ids_with_card(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whole-site maintenance: a WP_Query would need every post type and status listed, and load each post.
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", self::META_CARD ) );
+
+		return array_map( 'intval', $ids );
 	}
 
 	/**
@@ -309,7 +371,7 @@ final class CardRepository {
 			return false;
 		}
 
-		if ( (bool) get_post_meta( $post->ID, self::META_STALE, true ) ) {
+		if ( $this->is_flagged_stale( $post->ID ) ) {
 			return true;
 		}
 

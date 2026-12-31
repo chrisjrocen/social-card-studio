@@ -227,11 +227,7 @@ final class Script {
 		$characters = preg_split( '//u', $text, -1, PREG_SPLIT_NO_EMPTY );
 
 		foreach ( is_array( $characters ) ? $characters : array() as $character ) {
-			$codepoint = mb_ord( $character, 'UTF-8' );
-
-			if ( false !== $codepoint ) {
-				$out[] = $codepoint;
-			}
+			$out[] = Str::codepoint( $character );
 		}
 
 		return $out;

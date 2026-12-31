@@ -13,6 +13,8 @@ namespace ChrxDigital\SocialCardStudio\Render;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught by the generator and logged; escaped wherever the log is shown.
+
 /**
  * Walks the quality ladder until the card fits its byte budget.
  *

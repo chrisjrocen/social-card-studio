@@ -101,7 +101,7 @@ final class EditorAssets {
 			true
 		);
 
-		wp_set_script_translations( self::HANDLE, 'social-card-studio', rtrim( SCSTUDIO_DIR, '/' ) . '/languages' );
+		wp_set_script_translations( self::HANDLE, 'social-card-studio' );
 
 		// wp-scripts names the stylesheet after its entry, and generates the RTL
 		// build alongside it; wp_style_add_data tells WordPress to swap them.

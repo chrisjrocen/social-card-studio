@@ -11,8 +11,6 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio\Render;
 
-use ChrxDigital\SocialCardStudio\Support\Str;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -85,8 +83,10 @@ final class GdMetrics implements MetricsProvider {
 			return 0.0;
 		}
 
-		// Lower-right minus lower-left is the advance, including leading side bearing.
-		$width = (float) ( $box[2] - $box[0] );
+		// The right edge is measured from the pen's starting point, so it is the advance.
+		// Subtracting the left edge would drop the first letter's side bearing, and
+		// tracked text would then draw its second letter against its first.
+		$width = (float) $box[2];
 
 		$this->cache[ $key ] = $width + TextLayout::tracking_width( $text, $size, $tracking );
 
@@ -141,37 +141,5 @@ final class GdMetrics implements MetricsProvider {
 		}
 
 		return false !== @imagettfbbox( 12.0, 0.0, $path, 'A' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- A malformed font emits a warning; the boolean is the answer we want.
-	}
-
-	/**
-	 * Reports whether a font covers every character of a string.
-	 *
-	 * Implements the coverage check of SPEC §6.1 step 5. GD draws a missing glyph as
-	 * a blank or a box, so a width comparison against a known-absent codepoint is the
-	 * available signal.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param string       $text Text to check.
-	 * @param ResolvedFont $font Font to check against.
-	 *
-	 * @return bool True when every character appears to have a glyph.
-	 */
-	public function covers( string $text, ResolvedFont $font ): bool {
-		$missing = $this->width( "\u{FFFF}", $font, 64.0 );
-
-		foreach ( Str::graphemes( $text ) as $grapheme ) {
-			if ( '' === trim( $grapheme ) ) {
-				continue;
-			}
-
-			$width = $this->width( $grapheme, $font, 64.0 );
-
-			if ( $width <= 0.0 || ( $missing > 0.0 && abs( $width - $missing ) < 0.01 ) ) {
-				return false;
-			}
-		}
-
-		return true;
 	}
 }

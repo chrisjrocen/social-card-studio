@@ -80,6 +80,17 @@ final class TemplateRegistry {
 	}
 
 	/**
+	 * Directories an image path in a document may point into.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string[] Absolute directories.
+	 */
+	public function allowed_roots(): array {
+		return array( $this->directory->path(), rtrim( SCSTUDIO_DIR, '/' ) . '/assets' );
+	}
+
+	/**
 	 * Every registered template.
 	 *
 	 * @since 0.1.0
@@ -127,8 +138,7 @@ final class TemplateRegistry {
 		 */
 		$raw = (array) apply_filters( 'scstudio_template_registry', $raw );
 
-		$roots     = array( $this->directory->path(), rtrim( SCSTUDIO_DIR, '/' ) . '/assets' );
-		$validator = new CardDocumentValidator( $roots );
+		$validator = new CardDocumentValidator( $this->allowed_roots() );
 
 		$this->documents = array();
 

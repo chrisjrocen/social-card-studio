@@ -14,8 +14,11 @@ namespace ChrxDigital\SocialCardStudio\Render;
 
 use ChrxDigital\SocialCardStudio\Settings\Settings;
 use ChrxDigital\SocialCardStudio\Support\Hash;
+use ChrxDigital\SocialCardStudio\Support\Str;
 
 defined( 'ABSPATH' ) || exit;
+
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught by the generator and logged; escaped wherever the log is shown.
 
 /**
  * Resolves a role to a font file a rasteriser can open.
@@ -109,7 +112,7 @@ final class FontResolver {
 
 		$skipped = array();
 
-		foreach ( array( 'from_setting', 'from_theme' ) as $step ) {
+		foreach ( array( 'from_filter', 'from_setting', 'from_theme' ) as $step ) {
 			$font = $this->{$step}( $role, $weight, $skipped );
 
 			if ( $font instanceof ResolvedFont ) {
@@ -155,75 +158,109 @@ final class FontResolver {
 	}
 
 	/**
-	 * Step 5 of SPEC §6.1: substitute when the chosen face lacks coverage.
+	 * Step 5 of SPEC §6.1: make sure the chosen face can draw the text.
 	 *
-	 * Phase 1 bundles Latin-Ext only, so there is nothing to substitute *to* for other
-	 * scripts. Rather than pretend, this reports the gap so the caller can fall back
-	 * through SPEC §12.1 and log it, which is the honest behaviour for a card that
-	 * would otherwise render as boxes.
+	 * Tried in order: the chosen font, the plugin's own fonts, then a font supplied
+	 * through a filter. A symbol nobody has is dropped, the way emoji are. A
+	 * letter nobody has means the text cannot be drawn, and the caller falls back through
+	 * SPEC §12.1 rather than print empty boxes.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
-	 * @param ResolvedFont         $font    Font chosen by the chain.
-	 * @param string               $text    Text about to be laid out.
-	 * @param MetricsProvider|null $metrics Provider able to test coverage.
+	 * @param ResolvedFont $font Font chosen by the chain.
+	 * @param string       $text Text about to be laid out.
 	 *
-	 * @return array{ok: bool, font: ResolvedFont, reason: string} Coverage verdict.
+	 * @throws UnsupportedScriptException When no available font has the letters.
+	 *
+	 * @return array{font: ResolvedFont, text: string} What to draw, and with what.
 	 */
-	public function ensure_coverage( ResolvedFont $font, string $text, ?MetricsProvider $metrics = null ): array {
-		$script = Script::detect( $text );
+	public function cover( ResolvedFont $font, string $text ): array {
+		$text    = self::without_loose_marks( $text );
+		$missing = FontCoverage::missing( $font->path, $text );
 
-		if ( in_array( $script, array( Script::LATIN, Script::COMMON ), true ) ) {
+		// The role's own bundled font first, then the heading one, which covers the most.
+		foreach ( array( $font->role, ResolvedFont::ROLE_HEADING ) as $role ) {
+			if ( array() === $missing ) {
+				break;
+			}
+
+			$bundled       = BundledFonts::default_for( $role, $font->weight );
+			$still_missing = null !== $bundled && $bundled->is_usable() ? FontCoverage::missing( $bundled->path, $text ) : $missing;
+
+			if ( null !== $bundled && count( $still_missing ) < count( $missing ) ) {
+				$font    = $bundled;
+				$missing = $still_missing;
+			}
+		}
+
+		if ( array() === $missing ) {
 			return array(
-				'ok'     => true,
-				'font'   => $font,
-				'reason' => '',
+				'font' => $font,
+				'text' => $text,
 			);
 		}
 
-		if ( $metrics instanceof GdMetrics && $metrics->covers( $text, $font ) ) {
-			return array(
-				'ok'     => true,
-				'font'   => $font,
-				'reason' => '',
-			);
+		$script = Script::detect( implode( '', $missing ) );
+
+		// Letters of an alphabet Script has no name for are still letters, not symbols.
+		if ( Script::COMMON === $script && 1 === preg_match( '/\p{L}/u', implode( '', $missing ) ) ) {
+			$script = 'other';
 		}
 
 		/**
-		 * Filters the font used for a script the bundled families do not cover.
+		 * Filters the font used for text that no other font covers.
 		 *
-		 * The documented extension point for supplying a Noto subset, per SPEC §6.1
-		 * step 5, until the plugin ships them itself.
+		 * The extension point for supplying a Noto subset, per SPEC §6.1 step 5. The
+		 * font must cover the whole text, including any Latin in it.
 		 *
 		 * @since 0.1.0
 		 *
 		 * @param ResolvedFont|null $substitute Replacement font, or null.
-		 * @param string            $script     Detected script.
+		 * @param string            $script     Script of the missing characters.
 		 * @param ResolvedFont      $font       Font the chain chose.
 		 */
 		$substitute = apply_filters( 'scstudio_script_fallback_font', null, $script, $font );
 
-		if ( $substitute instanceof ResolvedFont && $substitute->is_usable() ) {
+		if ( $substitute instanceof ResolvedFont && $substitute->is_usable() && array() === FontCoverage::missing( $substitute->path, $text ) ) {
 			return array(
-				'ok'     => true,
-				'font'   => $substitute,
-				'reason' => '',
+				'font' => $substitute,
+				'text' => $text,
 			);
 		}
 
-		if ( $metrics instanceof GdMetrics ) {
-			return array(
-				'ok'     => false,
-				'font'   => $font,
-				'reason' => sprintf( 'no bundled font covers the %s script', $script ),
-			);
+		if ( Script::COMMON !== $script ) {
+			throw new UnsupportedScriptException( $script, 'no available font has its letters' );
 		}
 
 		return array(
-			'ok'     => true,
-			'font'   => $font,
-			'reason' => '',
+			'font' => $font,
+			'text' => Str::collapse_whitespace( str_replace( $missing, '', $text ) ),
 		);
+	}
+
+	/**
+	 * Drops accents that have no combined character, such as the tone in Yoruba "ọ́".
+	 *
+	 * GD cannot place a separate accent over its letter and prints it beside it. The
+	 * letter keeps its dot below, which is how the word is often written anyway.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $text Text.
+	 *
+	 * @return string Text GD can draw.
+	 */
+	private static function without_loose_marks( string $text ): string {
+		if ( Script::can_shape() || 1 !== preg_match( '/[\x{0300}-\x{036F}]/u', $text ) ) {
+			return $text;
+		}
+
+		if ( class_exists( \Normalizer::class ) ) {
+			$combined = \Normalizer::normalize( $text, \Normalizer::FORM_C );
+			$text     = is_string( $combined ) ? $combined : $text;
+		}
+
+		return (string) preg_replace( '/[\x{0300}-\x{036F}]/u', '', $text );
 	}
 
 	/**
@@ -281,6 +318,46 @@ final class FontResolver {
 	 */
 	public function flush(): void {
 		$this->cache = array();
+	}
+
+	/**
+	 * Step 0: files supplied by other code.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string   $role    Font role.
+	 * @param int      $weight  Requested weight.
+	 * @param string[] $skipped Collected skip reasons, by reference.
+	 *
+	 * @return ResolvedFont|null Resolved font, or null to continue the chain.
+	 */
+	private function from_filter( string $role, int $weight, array &$skipped ): ?ResolvedFont {
+		/**
+		 * Filters the font files to try before the plugin's own chain.
+		 *
+		 * The first readable TTF, OTF or TTC file wins. An unusable path is skipped and
+		 * shows up on the Diagnostics screen.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param string[] $paths  Absolute font file paths, best first.
+		 * @param string   $role   Font role: heading, body or mono.
+		 * @param int      $weight Requested weight, 100 to 900.
+		 */
+		$paths = apply_filters( 'scstudio_font_paths', array(), $role, $weight );
+
+		foreach ( is_array( $paths ) ? $paths : array() as $path ) {
+			$path = is_string( $path ) ? $path : '';
+
+			// No stream wrappers: this is a path on disk, never something to fetch.
+			if ( '' !== $path && ! str_contains( $path, '://' ) && is_readable( $path ) && $this->is_rasterisable( $path ) ) {
+				return new ResolvedFont( $role, pathinfo( $path, PATHINFO_FILENAME ), $path, $weight, ResolvedFont::STEP_FILTER );
+			}
+
+			$skipped[] = sprintf( 'filter: "%s" is not a readable TTF, OTF or TTC file', basename( $path ) );
+		}
+
+		return null;
 	}
 
 	/**

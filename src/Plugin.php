@@ -11,20 +11,28 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio;
 
+defined( 'ABSPATH' ) || exit;
+
 use ChrxDigital\SocialCardStudio\Admin\BackfillPage;
 use ChrxDigital\SocialCardStudio\Admin\ClassicMetabox;
 use ChrxDigital\SocialCardStudio\Admin\DesignPage;
 use ChrxDigital\SocialCardStudio\Admin\EditorAssets;
 use ChrxDigital\SocialCardStudio\Admin\DiagnosticsPage;
+use ChrxDigital\SocialCardStudio\Admin\NetworkPage;
+use ChrxDigital\SocialCardStudio\Admin\Notices;
 use ChrxDigital\SocialCardStudio\Admin\PostListColumn;
+use ChrxDigital\SocialCardStudio\Admin\Privacy;
 use ChrxDigital\SocialCardStudio\Admin\SettingsPage;
+use ChrxDigital\SocialCardStudio\Admin\UserProfile;
 use ChrxDigital\SocialCardStudio\Card\AltText;
 use ChrxDigital\SocialCardStudio\Card\CardRepository;
 use ChrxDigital\SocialCardStudio\Card\InputHasher;
 use ChrxDigital\SocialCardStudio\Card\RenderProfile;
 use ChrxDigital\SocialCardStudio\Card\TokenResolver;
+use ChrxDigital\SocialCardStudio\Cli\Commands;
 use ChrxDigital\SocialCardStudio\Delivery\Endpoint;
 use ChrxDigital\SocialCardStudio\Delivery\ImageResolver;
+use ChrxDigital\SocialCardStudio\Delivery\LazyOffer;
 use ChrxDigital\SocialCardStudio\Delivery\MetaTags;
 use ChrxDigital\SocialCardStudio\Delivery\Priority;
 use ChrxDigital\SocialCardStudio\Delivery\SeoDetector;
@@ -41,6 +49,7 @@ use ChrxDigital\SocialCardStudio\Render\Legibility;
 use ChrxDigital\SocialCardStudio\Render\MemoryGuard;
 use ChrxDigital\SocialCardStudio\Render\Optimizer;
 use ChrxDigital\SocialCardStudio\Render\RendererFactory;
+use ChrxDigital\SocialCardStudio\Settings\NetworkSettings;
 use ChrxDigital\SocialCardStudio\Settings\Settings;
 use ChrxDigital\SocialCardStudio\Setup\Installer;
 use ChrxDigital\SocialCardStudio\Storage\CardDirectory;
@@ -50,8 +59,6 @@ use ChrxDigital\SocialCardStudio\Storage\MediaLibraryBridge;
 use ChrxDigital\SocialCardStudio\Templates\TemplateRegistry;
 use ChrxDigital\SocialCardStudio\Support\Env;
 use ChrxDigital\SocialCardStudio\Support\Log;
-
-defined( 'ABSPATH' ) || exit;
 
 /**
  * Wires services together and registers WordPress hooks.
@@ -134,7 +141,6 @@ final class Plugin {
 
 		$this->booted = true;
 
-		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'init', array( Installer::class, 'maybe_upgrade' ) );
 		add_action( 'wp_initialize_site', array( Installer::class, 'on_new_site' ), 20 );
 
@@ -155,6 +161,10 @@ final class Plugin {
 		// SEO plugin has declared itself.
 		add_action( 'plugins_loaded', array( $this, 'register_delivery' ), 20 );
 
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'scstudio', $this->container->get( Commands::class ) );
+		}
+
 		if ( is_admin() ) {
 			// Registration order is submenu order: Diagnostics stays last.
 			$this->container->get( DesignPage::class )->register();
@@ -164,22 +174,14 @@ final class Plugin {
 			$this->container->get( PostListColumn::class )->register();
 			$this->container->get( EditorAssets::class )->register();
 			$this->container->get( ClassicMetabox::class )->register();
-		}
-	}
+			$this->container->get( Notices::class )->register();
+			$this->container->get( UserProfile::class )->register();
+			$this->container->get( Privacy::class )->register();
 
-	/**
-	 * Loads translations.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return void
-	 */
-	public function load_textdomain(): void {
-		load_plugin_textdomain(
-			'social-card-studio',
-			false,
-			dirname( plugin_basename( SCSTUDIO_FILE ) ) . '/languages'
-		);
+			if ( is_multisite() ) {
+				$this->container->get( NetworkPage::class )->register();
+			}
+		}
 	}
 
 	/**
@@ -229,7 +231,8 @@ final class Plugin {
 	private function register_services(): void {
 		$this->container->set( Env::class, static fn (): Env => new Env() );
 		$this->container->set( Log::class, static fn (): Log => new Log() );
-		$this->container->set( Settings::class, static fn (): Settings => new Settings() );
+		$this->container->set( Settings::class, static fn ( Container $c ): Settings => new Settings( $c->get( NetworkSettings::class ) ) );
+		$this->container->set( NetworkSettings::class, static fn (): NetworkSettings => new NetworkSettings() );
 		$this->container->set( CardDirectory::class, static fn (): CardDirectory => new CardDirectory() );
 
 		$this->container->set(
@@ -354,7 +357,18 @@ final class Plugin {
 			SeoDetector::class,
 			static fn ( Container $c ): SeoDetector => new SeoDetector(
 				$c->get( ImageResolver::class ),
-				$c->get( Priority::class )
+				$c->get( Priority::class ),
+				$c->get( LazyOffer::class )
+			)
+		);
+
+		$this->container->set(
+			LazyOffer::class,
+			static fn ( Container $c ): LazyOffer => new LazyOffer(
+				$c->get( CardRepository::class ),
+				$c->get( Priority::class ),
+				$c->get( Settings::class ),
+				$c->get( Endpoint::class )
 			)
 		);
 
@@ -389,10 +403,7 @@ final class Plugin {
 			static fn ( Container $c ): MetaTags => new MetaTags(
 				$c->get( ImageResolver::class ),
 				$c->get( SeoDetector::class ),
-				$c->get( Priority::class ),
-				$c->get( CardRepository::class ),
-				$c->get( Settings::class ),
-				$c->get( Endpoint::class )
+				$c->get( LazyOffer::class )
 			)
 		);
 
@@ -509,13 +520,51 @@ final class Plugin {
 		);
 
 		$this->container->set(
+			Notices::class,
+			static fn ( Container $c ): Notices => new Notices( $c->get( Log::class ) )
+		);
+
+		$this->container->set( UserProfile::class, static fn (): UserProfile => new UserProfile() );
+		$this->container->set( Privacy::class, static fn (): Privacy => new Privacy() );
+
+		$this->container->set(
+			NetworkPage::class,
+			static fn ( Container $c ): NetworkPage => new NetworkPage(
+				$c->get( NetworkSettings::class ),
+				$c->get( Settings::class ),
+				$c->get( TemplateRegistry::class )
+			)
+		);
+
+		$this->container->set(
+			Commands::class,
+			static fn ( Container $c ): Commands => new Commands(
+				$c->get( CardGenerator::class ),
+				$c->get( CardRepository::class ),
+				$c->get( CardStore::class ),
+				$c->get( CardDirectory::class ),
+				$c->get( Backfill::class ),
+				$c->get( TemplateRegistry::class ),
+				$c->get( RenderProfile::class ),
+				$c->get( TokenResolver::class ),
+				$c->get( RendererFactory::class ),
+				$c->get( FontResolver::class ),
+				$c->get( MemoryGuard::class ),
+				$c->get( Settings::class )
+			)
+		);
+
+		$this->container->set(
 			DiagnosticsPage::class,
 			static fn ( Container $c ): DiagnosticsPage => new DiagnosticsPage(
 				$c->get( Env::class ),
 				$c->get( Settings::class ),
 				$c->get( CardDirectory::class ),
 				$c->get( Log::class ),
-				$c->get( FontResolver::class )
+				$c->get( FontResolver::class ),
+				$c->get( SeoDetector::class ),
+				$c->get( Scheduler::class ),
+				$c->get( Endpoint::class )
 			)
 		);
 	}

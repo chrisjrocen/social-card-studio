@@ -76,7 +76,7 @@ final class RenderProfile {
 	/**
 	 * The template a post chose for itself in the editor, if any.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param int $post_id Post ID.
 	 *
@@ -92,7 +92,7 @@ final class RenderProfile {
 	/**
 	 * The template a post type uses when a post has not chosen its own.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $post_type Post type name.
 	 *
@@ -111,7 +111,7 @@ final class RenderProfile {
 	/**
 	 * The template for the site card: the homepage and the last-resort fallback.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return string Template identifier.
 	 */
@@ -138,6 +138,53 @@ final class RenderProfile {
 			'engine_id'        => $this->engine_id(),
 			'font_fingerprint' => $this->fonts->fingerprint(),
 		);
+	}
+
+	/**
+	 * Applies the document filter.
+	 *
+	 * The result is validated like any other document, because a filter can come from
+	 * anywhere. A document that fails is dropped in favour of the original: a broken
+	 * customisation should cost its own effect, not the card.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param CardDocument $document Document about to be drawn.
+	 * @param int          $post_id  Post ID, 0 for the site card.
+	 *
+	 * @return CardDocument Document to draw.
+	 */
+	public function document( CardDocument $document, int $post_id ): CardDocument {
+		$original = $document->to_array();
+
+		/**
+		 * Filters the Card Document before it is drawn.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param array<string, mixed> $document Card Document as an array.
+		 * @param int                  $post_id  Post ID, 0 for the site card.
+		 * @param string               $language Locale the card is drawn in.
+		 */
+		$filtered = apply_filters( 'scstudio_card_document', $original, $post_id, Language::for_post( $post_id ) );
+
+		if ( $filtered === $original ) {
+			return $document;
+		}
+
+		$result = CardDocument::try_from( $filtered, $this->templates->allowed_roots() );
+
+		if ( null === $result['document'] ) {
+			_doing_it_wrong(
+				'scstudio_card_document',
+				esc_html( 'The filtered Card Document is invalid and was ignored: ' . implode( '; ', $result['errors'] ) ),
+				'1.0.0'
+			);
+
+			return $document;
+		}
+
+		return $result['document'];
 	}
 
 	/**

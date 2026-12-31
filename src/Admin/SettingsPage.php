@@ -80,8 +80,8 @@ final class SettingsPage {
 
 		check_admin_referer( 'scstudio_settings' );
 
-		$types = isset( $_POST['enabled_post_types'] ) ? (array) wp_unslash( $_POST['enabled_post_types'] ) : array();
-		$types = array_values( array_intersect( array_map( 'sanitize_key', $types ), array_keys( $this->available_types() ) ) );
+		$types = isset( $_POST['enabled_post_types'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['enabled_post_types'] ) ) : array();
+		$types = array_values( array_intersect( $types, array_keys( $this->available_types() ) ) );
 
 		// Saved over the stored settings, not the defaults, so keys this screen does
 		// not show are kept as they are.
@@ -93,6 +93,7 @@ final class SettingsPage {
 					'on_publish' => ! empty( $_POST['trigger_on_publish'] ),
 					'lazy'       => ! empty( $_POST['trigger_lazy'] ),
 				),
+				'fetch_avatars'            => ! empty( $_POST['fetch_avatars'] ),
 				'media_library_mode'       => ! empty( $_POST['media_library_mode'] ),
 				'delete_data_on_uninstall' => ! empty( $_POST['delete_data_on_uninstall'] ),
 			)
@@ -211,6 +212,21 @@ final class SettingsPage {
 			checked( (bool) $this->settings->get( 'triggers.lazy', true ), true, false ),
 			esc_html__( 'On demand, the first time a social network asks for a post\'s image', 'social-card-studio' )
 		);
+
+		echo '</td></tr>';
+
+		echo '<tr><th scope="row">' . esc_html__( 'Author pictures', 'social-card-studio' ) . '</th><td>';
+
+		printf(
+			'<label><input type="checkbox" name="fetch_avatars" value="1"%s%s /> %s</label>',
+			checked( (bool) $this->settings->get( 'fetch_avatars', false ), true, false ),
+			disabled( $this->settings->is_locked( 'fetch_avatars' ), true, false ),
+			esc_html__( 'Download author pictures from Gravatar', 'social-card-studio' )
+		);
+
+		echo '<p class="description">' . esc_html__( 'Only the author design shows a picture. When this is on, your server requests it from gravatar.com, which receives a hash of the author\'s email address and your server\'s IP address, and keeps a copy for 30 days. When it is off, nothing is requested and the design leaves the picture out. Pictures stored on your own site are always used.', 'social-card-studio' ) . '</p>';
+
+		LockNote::render( $this->settings, 'fetch_avatars' );
 
 		echo '</td></tr>';
 

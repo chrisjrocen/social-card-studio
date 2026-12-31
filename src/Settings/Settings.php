@@ -39,6 +39,37 @@ final class Settings {
 	private array $cache = array();
 
 	/**
+	 * Values set by the network administrator.
+	 *
+	 * @var NetworkSettings
+	 */
+	private readonly NetworkSettings $network;
+
+	/**
+	 * Constructor.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param NetworkSettings|null $network Network defaults and locks.
+	 */
+	public function __construct( ?NetworkSettings $network = null ) {
+		$this->network = $network ?? new NetworkSettings();
+	}
+
+	/**
+	 * Whether the network administrator has locked a setting.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $path Dotted path.
+	 *
+	 * @return bool True when this site cannot change it.
+	 */
+	public function is_locked( string $path ): bool {
+		return $this->network->is_locked( $path );
+	}
+
+	/**
 	 * Returns the full settings array, defaults merged in.
 	 *
 	 * @since 0.1.0
@@ -55,7 +86,7 @@ final class Settings {
 		$stored = get_option( self::OPTION, array() );
 		$stored = is_array( $stored ) ? $stored : array();
 
-		$this->cache[ $blog ] = $this->merge_defaults( $stored );
+		$this->cache[ $blog ] = $this->network->enforce( $this->merge_defaults( $stored ) );
 
 		return $this->cache[ $blog ];
 	}
@@ -94,6 +125,14 @@ final class Settings {
 	 * @return array{ok: bool, errors: string[]} Result of the write.
 	 */
 	public function save( array $input ): array {
+		/*
+		 * A field locked by the network keeps the site's own stored value rather than the
+		 * network's, so unlocking it later gives the site back what it had. This happens
+		 * before validation because a locked field is disabled on screen, and browsers do
+		 * not submit disabled fields.
+		 */
+		$stored = get_option( self::OPTION, array() );
+		$input  = $this->network->restore( $input, $this->merge_defaults( is_array( $stored ) ? $stored : array() ) );
 		$result = $this->sanitize( $input );
 
 		if ( ! $result['ok'] ) {
@@ -197,16 +236,22 @@ final class Settings {
 			(array) ( $settings['output'] ?? array() )
 		);
 
-		return Hash::of(
-			array(
-				'brand'             => $brand,
-				'typography'        => $settings['typography'] ?? array(),
-				'output'            => $output,
-				'default_template'  => $settings['default_template'] ?? '',
-				'per_type_template' => $settings['per_type_template'] ?? array(),
-				'alt_text_pattern'  => $settings['alt_text_pattern'] ?? '',
-			)
+		$inputs = array(
+			'brand'             => $brand,
+			'typography'        => $settings['typography'] ?? array(),
+			'output'            => $output,
+			'default_template'  => $settings['default_template'] ?? '',
+			'per_type_template' => $settings['per_type_template'] ?? array(),
+			'alt_text_pattern'  => $settings['alt_text_pattern'] ?? '',
 		);
+
+		// Added only when on, so that sites which never touch the setting keep the
+		// fingerprint they already have.
+		if ( ! empty( $settings['fetch_avatars'] ) ) {
+			$inputs['fetch_avatars'] = true;
+		}
+
+		return Hash::of( $inputs );
 	}
 
 	/**
@@ -216,7 +261,7 @@ final class Settings {
 	 * in-request cache, and discarded afterwards whether or not the callback throws.
 	 * Nothing is written to the database.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @template T
 	 *
@@ -233,7 +278,7 @@ final class Settings {
 			$merged['per_type_template'] = (array) $overrides['per_type_template'];
 		}
 
-		$result = $this->sanitize( $merged );
+		$result = $this->sanitize( $this->network->enforce( $merged ) );
 
 		if ( ! $result['ok'] ) {
 			return array(
@@ -302,7 +347,7 @@ final class Settings {
 				continue;
 			}
 
-			if ( is_array( $value ) && isset( $base[ $key ] ) && is_array( $base[ $key ] ) && array() !== $base[ $key ] && ! array_is_list( $value ) ) {
+			if ( is_array( $value ) && isset( $base[ $key ] ) && is_array( $base[ $key ] ) && array() !== $base[ $key ] && array_values( $value ) !== $value ) {
 				$base[ $key ] = $this->deep_merge( $base[ $key ], $value, $strict );
 
 				continue;

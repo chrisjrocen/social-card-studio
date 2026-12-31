@@ -139,9 +139,9 @@ final class TextLayout {
 		$text = Str::normalize( $text, $emoji );
 
 		if ( 'uppercase' === $spec->transform ) {
-			$text = mb_strtoupper( $text, 'UTF-8' );
+			$text = function_exists( 'mb_strtoupper' ) ? mb_strtoupper( $text, 'UTF-8' ) : strtoupper( $text );
 		} elseif ( 'lowercase' === $spec->transform ) {
-			$text = mb_strtolower( $text, 'UTF-8' );
+			$text = function_exists( 'mb_strtolower' ) ? mb_strtolower( $text, 'UTF-8' ) : strtolower( $text );
 		}
 
 		return $text;

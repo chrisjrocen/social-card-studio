@@ -166,13 +166,17 @@ final class AIOSEO extends AbstractIntegration {
 			return $tags;
 		}
 
-		$card = $this->card_for_current();
+		$card = $this->card_for_current( ! empty( $tags[ $image ] ) );
 
 		if ( null === $card ) {
 			return $tags;
 		}
 
 		$tags[ $image ] = $card->url;
+
+		if ( ! empty( $tags[ $image . ':secure_url' ] ) ) {
+			$tags[ $image . ':secure_url' ] = $card->url;
+		}
 
 		if ( $card->has_dimensions() ) {
 			if ( '' !== $width ) {

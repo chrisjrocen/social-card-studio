@@ -48,14 +48,23 @@ final class SEOPress extends AbstractIntegration {
 	}
 
 	/**
-	 * Whether SEOPress is present.
+	 * Whether SEOPress is present and prints social tags.
+	 *
+	 * Its Open Graph tags are off until its setup wizard, or someone, turns them on.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @return bool True when active.
 	 */
 	public function is_active(): bool {
-		return defined( 'SEOPRESS_VERSION' ) || function_exists( 'seopress_get_service' );
+		if ( ! defined( 'SEOPRESS_VERSION' ) && ! function_exists( 'seopress_get_service' ) ) {
+			return false;
+		}
+
+		$features = (array) get_option( 'seopress_toggle', array() );
+		$social   = (array) get_option( 'seopress_social_option_name', array() );
+
+		return '1' === (string) ( $features['toggle-social'] ?? '' ) && '1' === (string) ( $social['seopress_social_facebook_og'] ?? '' );
 	}
 
 	/**
@@ -104,27 +113,70 @@ final class SEOPress extends AbstractIntegration {
 	/**
 	 * Registers SEOPress's filters.
 	 *
+	 * Both filters carry finished markup, not a URL: SEOPress echoes whatever comes
+	 * back straight into the head.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @return void
 	 */
 	public function hook(): void {
-		add_filter( 'seopress_social_og_thumb', array( $this, 'filter_image' ), 20, 1 );
-		add_filter( 'seopress_social_twitter_card_thumb', array( $this, 'filter_image' ), 20, 1 );
+		add_filter( 'seopress_social_og_thumb', array( $this, 'filter_og' ), 20, 1 );
+		add_filter( 'seopress_social_twitter_card_thumb', array( $this, 'filter_twitter' ), 20, 1 );
 	}
 
 	/**
-	 * Replaces the image URL.
+	 * Replaces the og:image block.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
-	 * @param mixed $image Incoming image URL.
+	 * @param mixed $html Incoming markup.
 	 *
-	 * @return mixed Our card URL, or the incoming value.
+	 * @return mixed Our markup, or the incoming value.
 	 */
-	public function filter_image( $image ) {
-		$card = $this->card_for_current();
+	public function filter_og( $html ) {
+		$card = $this->card_for_current( is_string( $html ) && '' !== trim( $html ) );
 
-		return null === $card ? $image : $card->url;
+		if ( null === $card ) {
+			return $html;
+		}
+
+		$tags = array( 'og:image' => esc_url( $card->url ) );
+
+		if ( str_starts_with( $card->url, 'https://' ) ) {
+			$tags['og:image:secure_url'] = esc_url( $card->url );
+		}
+
+		if ( $card->has_dimensions() ) {
+			$tags['og:image:width']  = (string) $card->width;
+			$tags['og:image:height'] = (string) $card->height;
+		}
+
+		if ( '' !== $card->alt ) {
+			$tags['og:image:alt'] = $card->alt;
+		}
+
+		$markup = '';
+
+		foreach ( $tags as $property => $content ) {
+			$markup .= sprintf( '<meta property="%s" content="%s">' . "\n", esc_attr( $property ), esc_attr( $content ) );
+		}
+
+		return $markup;
+	}
+
+	/**
+	 * Replaces the twitter:image tag.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $html Incoming markup.
+	 *
+	 * @return mixed Our markup, or the incoming value.
+	 */
+	public function filter_twitter( $html ) {
+		$card = $this->card_for_current( is_string( $html ) && '' !== trim( $html ) );
+
+		return null === $card ? $html : sprintf( '<meta name="twitter:image" content="%s">', esc_url( $card->url ) );
 	}
 }

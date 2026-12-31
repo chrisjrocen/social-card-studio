@@ -39,7 +39,7 @@ final class UnsupportedScriptException extends \RuntimeException {
 	) {
 		parent::__construct(
 			sprintf(
-				'Text in the %s script cannot be rendered on this server: %s',
+				'Text in this alphabet (%s) cannot be drawn: %s',
 				$script,
 				'' !== $reason ? $reason : 'complex shaping is unavailable'
 			)

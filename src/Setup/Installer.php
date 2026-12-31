@@ -11,8 +11,8 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio\Setup;
 
+use ChrxDigital\SocialCardStudio\Settings\NetworkSettings;
 use ChrxDigital\SocialCardStudio\Settings\Settings;
-use ChrxDigital\SocialCardStudio\Settings\SettingsSchema;
 use ChrxDigital\SocialCardStudio\Storage\CardDirectory;
 use ChrxDigital\SocialCardStudio\Storage\Lifecycle;
 use ChrxDigital\SocialCardStudio\Support\EventsTable;
@@ -111,7 +111,7 @@ final class Installer {
 	 * Settings::all() already ignores them on read; this keeps the stored option
 	 * matching the schema so nothing downstream sees the stale keys.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -152,7 +152,7 @@ final class Installer {
 		( new CardDirectory() )->provision();
 
 		if ( false === get_option( Settings::OPTION, false ) ) {
-			add_option( Settings::OPTION, SettingsSchema::defaults(), '', true );
+			add_option( Settings::OPTION, ( new NetworkSettings() )->seed(), '', true );
 		}
 
 		Lifecycle::schedule();
