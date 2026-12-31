@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name:       Social Card Studio
- * Plugin URI:        https://wp-fundi.com/social-card-studio
+ * Plugin URI:        https://github.com/chrisjrocen/social-card-studio
  * Description:       Generates a custom, branded share image (og:image) for posts, custom post types and the homepage.
  * Version:           1.0.0
  * Requires at least: 6.4
