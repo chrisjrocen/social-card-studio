@@ -127,14 +127,14 @@ add_filter( 'scstudio_font_paths', function ( $paths, $role, $weight ) {
 
 ### `scstudio_script_fallback_font` (filter)
 
-The font for text no other font covers. The bundled fonts cover Latin alphabets only, so
-this is how to support Cyrillic, Greek, Amharic, Chinese and others. The font must contain
+The font for text no other font covers. The bundled fonts cover the Latin, Cyrillic and
+Greek alphabets, so this is how to support Amharic, Hebrew, Chinese and others. The font must contain
 every character of the text, including any Latin in it.
 
 | Parameter | Type | |
 |---|---|---|
 | `$substitute` | `ResolvedFont\|null` | |
-| `$script` | `string` | `cyrillic`, `greek`, `ethiopic`, `han`, `kana`, `hangul`, `hebrew` and so on. |
+| `$script` | `string` | `ethiopic`, `han`, `kana`, `hangul`, `hebrew` and so on. |
 | `$font` | `ResolvedFont` | The font that lacks the characters. |
 
 ```php

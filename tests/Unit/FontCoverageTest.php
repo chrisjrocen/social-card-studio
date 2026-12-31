@@ -65,8 +65,37 @@ final class FontCoverageTest extends TestCase {
 			'Chinese'  => array( 'A long English title with 世界 in it', 'han' ),
 			'Korean'   => array( '안녕하세요', 'hangul' ),
 			'Hebrew'   => array( 'שלום עולם', 'hebrew' ),
-			'Cyrillic' => array( 'Привет', 'cyrillic' ),
+			'Georgian' => array( 'გამარჯობა', 'other' ),
 		);
+	}
+
+	/**
+	 * Every role draws the languages the listing promises, borrowing a font if need be.
+	 *
+	 * @return void
+	 */
+	public function test_promised_languages_are_drawn(): void {
+		$text = 'Ŋŋenda Ọjọ ẹkọ ṣe Ịgbọ ṅ Ɓaƙi ɗan ƴa Żółć Tiếng Việt Привет їґ Ελλάδα ώ';
+
+		foreach ( array( ResolvedFont::ROLE_HEADING, ResolvedFont::ROLE_BODY, ResolvedFont::ROLE_MONO ) as $role ) {
+			$this->assertSame( $text, $this->resolver()->cover( BundledFonts::default_for( $role, 700 ), $text )['text'] );
+		}
+
+		$serif = BundledFonts::get( 'source-serif-4', ResolvedFont::ROLE_HEADING, 700 );
+		$this->assertSame( $text, $this->resolver()->cover( $serif, $text )['text'] );
+	}
+
+	/**
+	 * Accents are combined with their letter, or left out where that is impossible.
+	 *
+	 * @return void
+	 */
+	public function test_loose_accents(): void {
+		$this->assertSame( 'Ọjọ ẹkọ', $this->cover( 'Ọjọ́ ẹ̀kọ́' )['text'] );
+
+		if ( class_exists( \Normalizer::class ) ) {
+			$this->assertSame( 'Café', $this->cover( "Cafe\u{0301}" )['text'] );
+		}
 	}
 
 	/**
@@ -75,7 +104,7 @@ final class FontCoverageTest extends TestCase {
 	 * @return void
 	 */
 	public function test_a_missing_symbol_is_dropped(): void {
-		$this->assertSame( 'From A B', $this->cover( 'From A → B' )['text'] );
+		$this->assertSame( 'From A B', $this->cover( 'From A ♪ B' )['text'] );
 	}
 
 	/**

@@ -188,3 +188,37 @@ jobs:
       - run: npm ci
       - run: npm run lint:js
       - run: npm run build
+
+  package:
+    name: Plugin zip
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.1'
+          coverage: none
+          tools: composer:v2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: editor/package-lock.json
+
+      - name: Build
+        run: bin/build-zip.sh
+
+      # The artifact is itself a zip, so it is given the folder and not the zip.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: social-card-studio
+          path: dist/package
+
+      # The same scan WordPress.org runs on a submission.
+      - name: Plugin Check
+        uses: WordPress/plugin-check-action@v1
+        with:
+          build-dir: dist/package/social-card-studio

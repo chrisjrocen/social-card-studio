@@ -3,7 +3,7 @@
  * Plugin Name:       Social Card Studio
  * Plugin URI:        https://wp-fundi.com/social-card-studio
  * Description:       Generates a custom, branded share image (og:image) for posts, custom post types and the homepage.
- * Version:           0.1.0-alpha
+ * Version:           1.0.0
  * Requires at least: 6.4
  * Requires PHP:      8.1
  * Author:            Chris Rwakabubu — Chrx Digital Solutions
@@ -11,7 +11,6 @@
  * License:           GPL v2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       social-card-studio
- * Domain Path:       /languages
  *
  * Social Card Studio is free software: you can redistribute it and/or modify it under
  * the terms of the GNU General Public License as published by the Free Software
@@ -36,7 +35,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SCSTUDIO_VERSION', '0.1.0-alpha' );
+define( 'SCSTUDIO_VERSION', '1.0.0' );
 define( 'SCSTUDIO_FILE', __FILE__ );
 define( 'SCSTUDIO_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SCSTUDIO_URL', plugin_dir_url( __FILE__ ) );

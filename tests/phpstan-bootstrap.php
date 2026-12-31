@@ -7,7 +7,7 @@
 
 declare( strict_types=1 );
 
-define( 'SCSTUDIO_VERSION', '0.1.0-alpha' );
+define( 'SCSTUDIO_VERSION', '1.0.0' );
 define( 'SCSTUDIO_FILE', __DIR__ . '/../social-card-studio.php' );
 define( 'SCSTUDIO_DIR', __DIR__ . '/../' );
 define( 'SCSTUDIO_URL', 'https://example.test/wp-content/plugins/social-card-studio/' );

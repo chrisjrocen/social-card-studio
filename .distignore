@@ -1,0 +1,12 @@
+# Left out of the plugin zip. Patterns are relative to the repository root.
+/.*
+/bin
+/docs
+/editor
+/tests
+/composer.lock
+/phpcs.xml.dist
+/phpstan.neon.dist
+/phpunit.xml.dist
+/phpunit-integration.xml.dist
+/README.md

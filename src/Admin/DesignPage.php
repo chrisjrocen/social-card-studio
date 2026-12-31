@@ -146,7 +146,7 @@ final class DesignPage {
 			true
 		);
 
-		wp_set_script_translations( self::HANDLE, 'social-card-studio', rtrim( SCSTUDIO_DIR, '/' ) . '/languages' );
+		wp_set_script_translations( self::HANDLE, 'social-card-studio' );
 		wp_localize_script( self::HANDLE, 'scstudioDesign', $this->script_data() );
 	}
 

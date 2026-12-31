@@ -316,7 +316,7 @@ final class DiagnosticsPage {
 
 		$this->row(
 			__( 'Alphabets', 'social-card-studio' ),
-			esc_html__( 'The bundled fonts cover Latin alphabets, including African and European ones. A post titled in another alphabet uses the fallback image unless a font for it is supplied.', 'social-card-studio' ),
+			esc_html__( 'The bundled fonts cover the Latin, Cyrillic and Greek alphabets. A post titled in another alphabet uses the fallback image unless a font for it is supplied.', 'social-card-studio' ),
 			true
 		);
 

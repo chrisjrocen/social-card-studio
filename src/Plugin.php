@@ -141,7 +141,6 @@ final class Plugin {
 
 		$this->booted = true;
 
-		add_action( 'init', array( $this, 'load_textdomain' ) );
 		add_action( 'init', array( Installer::class, 'maybe_upgrade' ) );
 		add_action( 'wp_initialize_site', array( Installer::class, 'on_new_site' ), 20 );
 
@@ -183,21 +182,6 @@ final class Plugin {
 				$this->container->get( NetworkPage::class )->register();
 			}
 		}
-	}
-
-	/**
-	 * Loads translations.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @return void
-	 */
-	public function load_textdomain(): void {
-		load_plugin_textdomain(
-			'social-card-studio',
-			false,
-			dirname( plugin_basename( SCSTUDIO_FILE ) ) . '/languages'
-		);
 	}
 
 	/**

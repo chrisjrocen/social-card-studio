@@ -21,7 +21,7 @@ define( 'MINUTE_IN_SECONDS', 60 );
 define( 'HOUR_IN_SECONDS', 3600 );
 define( 'DAY_IN_SECONDS', 86400 );
 define( 'WEEK_IN_SECONDS', 604800 );
-define( 'SCSTUDIO_VERSION', '0.1.0-alpha' );
+define( 'SCSTUDIO_VERSION', '1.0.0' );
 define( 'SCSTUDIO_DIR', dirname( __DIR__ ) . '/' );
 define( 'SCSTUDIO_FILE', dirname( __DIR__ ) . '/social-card-studio.php' );
 

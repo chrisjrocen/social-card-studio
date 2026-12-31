@@ -158,8 +158,8 @@ final class FontResolver {
 	/**
 	 * Step 5 of SPEC §6.1: make sure the chosen face can draw the text.
 	 *
-	 * Tried in order: the chosen font, the plugin's own font for that role, then a font
-	 * supplied through a filter. A symbol nobody has is dropped, the way emoji are. A
+	 * Tried in order: the chosen font, the plugin's own fonts, then a font supplied
+	 * through a filter. A symbol nobody has is dropped, the way emoji are. A
 	 * letter nobody has means the text cannot be drawn, and the caller falls back through
 	 * SPEC §12.1 rather than print empty boxes.
 	 *
@@ -173,18 +173,21 @@ final class FontResolver {
 	 * @return array{font: ResolvedFont, text: string} What to draw, and with what.
 	 */
 	public function cover( ResolvedFont $font, string $text ): array {
+		$text    = self::without_loose_marks( $text );
 		$missing = FontCoverage::missing( $font->path, $text );
 
-		if ( array() !== $missing ) {
-			$bundled = BundledFonts::default_for( $font->role, $font->weight );
+		// The role's own bundled font first, then the heading one, which covers the most.
+		foreach ( array( $font->role, ResolvedFont::ROLE_HEADING ) as $role ) {
+			if ( array() === $missing ) {
+				break;
+			}
 
-			if ( $bundled instanceof ResolvedFont && $bundled->is_usable() && $bundled->path !== $font->path ) {
-				$still_missing = FontCoverage::missing( $bundled->path, $text );
+			$bundled       = BundledFonts::default_for( $role, $font->weight );
+			$still_missing = null !== $bundled && $bundled->is_usable() ? FontCoverage::missing( $bundled->path, $text ) : $missing;
 
-				if ( count( $still_missing ) < count( $missing ) ) {
-					$font    = $bundled;
-					$missing = $still_missing;
-				}
+			if ( null !== $bundled && count( $still_missing ) < count( $missing ) ) {
+				$font    = $bundled;
+				$missing = $still_missing;
 			}
 		}
 
@@ -196,6 +199,11 @@ final class FontResolver {
 		}
 
 		$script = Script::detect( implode( '', $missing ) );
+
+		// Letters of an alphabet Script has no name for are still letters, not symbols.
+		if ( Script::COMMON === $script && 1 === preg_match( '/\p{L}/u', implode( '', $missing ) ) ) {
+			$script = 'other';
+		}
 
 		/**
 		 * Filters the font used for text that no other font covers.
@@ -226,6 +234,31 @@ final class FontResolver {
 			'font' => $font,
 			'text' => Str::collapse_whitespace( str_replace( $missing, '', $text ) ),
 		);
+	}
+
+	/**
+	 * Drops accents that have no combined character, such as the tone in Yoruba "ọ́".
+	 *
+	 * GD cannot place a separate accent over its letter and prints it beside it. The
+	 * letter keeps its dot below, which is how the word is often written anyway.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $text Text.
+	 *
+	 * @return string Text GD can draw.
+	 */
+	private static function without_loose_marks( string $text ): string {
+		if ( Script::can_shape() || 1 !== preg_match( '/[\x{0300}-\x{036F}]/u', $text ) ) {
+			return $text;
+		}
+
+		if ( class_exists( \Normalizer::class ) ) {
+			$combined = \Normalizer::normalize( $text, \Normalizer::FORM_C );
+			$text     = is_string( $combined ) ? $combined : $text;
+		}
+
+		return (string) preg_replace( '/[\x{0300}-\x{036F}]/u', '', $text );
 	}
 
 	/**
