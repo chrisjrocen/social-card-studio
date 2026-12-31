@@ -15,6 +15,11 @@
 		display: block;
 	}
 
+	// Core controls no longer bring their own bottom margin.
+	.components-base-control {
+		margin-bottom: 12px;
+	}
+
 	// The live preview is an approximation, so it is visually distinguished from the
 	// real render rather than being passed off as it.
 	> div > div[role="img"] {
