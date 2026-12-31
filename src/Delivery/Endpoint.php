@@ -313,7 +313,7 @@ final class Endpoint {
 	 *
 	 * @return bool True when public.
 	 */
-	private function is_public( int $post_id ): bool {
+	public function is_public( int $post_id ): bool {
 		$post = get_post( $post_id );
 
 		if ( ! $post instanceof WP_Post || 'publish' !== $post->post_status ) {

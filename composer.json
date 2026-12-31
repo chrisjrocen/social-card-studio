@@ -50,6 +50,7 @@
 		"lint:fix": "phpcbf",
 		"analyse": "phpstan analyse --memory-limit=1G",
 		"test": "phpunit",
+		"test:integration": "phpunit -c phpunit-integration.xml.dist",
 		"check": [
 			"@lint",
 			"@analyse",
@@ -60,7 +61,8 @@
 		"lint": "Run PHPCS against WordPress-Extra and WordPress-Docs.",
 		"lint:fix": "Apply the automatically fixable PHPCS violations.",
 		"analyse": "Run PHPStan at level 6.",
-		"test": "Run the PHPUnit suite.",
+		"test": "Run the unit tests, which need no WordPress.",
+		"test:integration": "Run the tests inside WordPress; see bin/install-wp-tests.sh.",
 		"check": "Run lint, analyse and test in sequence."
 	}
 }

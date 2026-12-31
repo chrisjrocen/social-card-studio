@@ -66,6 +66,12 @@ final class LazyOffer {
 			return null;
 		}
 
+		// The endpoint answers 404 for a draft or protected post, and a preview should not
+		// advertise a URL that is known to fail.
+		if ( ! $this->endpoint->is_public( $post_id ) ) {
+			return null;
+		}
+
 		if ( ! $this->priority->should_supply( $post_id, $seo_has_manual ) ) {
 			return null;
 		}

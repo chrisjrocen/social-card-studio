@@ -14,6 +14,7 @@ namespace ChrxDigital\SocialCardStudio\Render;
 
 use ChrxDigital\SocialCardStudio\Settings\Settings;
 use ChrxDigital\SocialCardStudio\Support\Hash;
+use ChrxDigital\SocialCardStudio\Support\Str;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -155,74 +156,75 @@ final class FontResolver {
 	}
 
 	/**
-	 * Step 5 of SPEC §6.1: substitute when the chosen face lacks coverage.
+	 * Step 5 of SPEC §6.1: make sure the chosen face can draw the text.
 	 *
-	 * Phase 1 bundles Latin-Ext only, so there is nothing to substitute *to* for other
-	 * scripts. Rather than pretend, this reports the gap so the caller can fall back
-	 * through SPEC §12.1 and log it, which is the honest behaviour for a card that
-	 * would otherwise render as boxes.
+	 * Tried in order: the chosen font, the plugin's own font for that role, then a font
+	 * supplied through a filter. A symbol nobody has is dropped, the way emoji are. A
+	 * letter nobody has means the text cannot be drawn, and the caller falls back through
+	 * SPEC §12.1 rather than print empty boxes.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
-	 * @param ResolvedFont         $font    Font chosen by the chain.
-	 * @param string               $text    Text about to be laid out.
-	 * @param MetricsProvider|null $metrics Provider able to test coverage.
+	 * @param ResolvedFont $font Font chosen by the chain.
+	 * @param string       $text Text about to be laid out.
 	 *
-	 * @return array{ok: bool, font: ResolvedFont, reason: string} Coverage verdict.
+	 * @throws UnsupportedScriptException When no available font has the letters.
+	 *
+	 * @return array{font: ResolvedFont, text: string} What to draw, and with what.
 	 */
-	public function ensure_coverage( ResolvedFont $font, string $text, ?MetricsProvider $metrics = null ): array {
-		$script = Script::detect( $text );
+	public function cover( ResolvedFont $font, string $text ): array {
+		$missing = FontCoverage::missing( $font->path, $text );
 
-		if ( in_array( $script, array( Script::LATIN, Script::COMMON ), true ) ) {
+		if ( array() !== $missing ) {
+			$bundled = BundledFonts::default_for( $font->role, $font->weight );
+
+			if ( $bundled instanceof ResolvedFont && $bundled->is_usable() && $bundled->path !== $font->path ) {
+				$still_missing = FontCoverage::missing( $bundled->path, $text );
+
+				if ( count( $still_missing ) < count( $missing ) ) {
+					$font    = $bundled;
+					$missing = $still_missing;
+				}
+			}
+		}
+
+		if ( array() === $missing ) {
 			return array(
-				'ok'     => true,
-				'font'   => $font,
-				'reason' => '',
+				'font' => $font,
+				'text' => $text,
 			);
 		}
 
-		if ( $metrics instanceof GdMetrics && $metrics->covers( $text, $font ) ) {
-			return array(
-				'ok'     => true,
-				'font'   => $font,
-				'reason' => '',
-			);
-		}
+		$script = Script::detect( implode( '', $missing ) );
 
 		/**
-		 * Filters the font used for a script the bundled families do not cover.
+		 * Filters the font used for text that no other font covers.
 		 *
-		 * The documented extension point for supplying a Noto subset, per SPEC §6.1
-		 * step 5, until the plugin ships them itself.
+		 * The extension point for supplying a Noto subset, per SPEC §6.1 step 5. The
+		 * font must cover the whole text, including any Latin in it.
 		 *
 		 * @since 0.1.0
 		 *
 		 * @param ResolvedFont|null $substitute Replacement font, or null.
-		 * @param string            $script     Detected script.
+		 * @param string            $script     Script of the missing characters.
 		 * @param ResolvedFont      $font       Font the chain chose.
 		 */
 		$substitute = apply_filters( 'scstudio_script_fallback_font', null, $script, $font );
 
-		if ( $substitute instanceof ResolvedFont && $substitute->is_usable() ) {
+		if ( $substitute instanceof ResolvedFont && $substitute->is_usable() && array() === FontCoverage::missing( $substitute->path, $text ) ) {
 			return array(
-				'ok'     => true,
-				'font'   => $substitute,
-				'reason' => '',
+				'font' => $substitute,
+				'text' => $text,
 			);
 		}
 
-		if ( $metrics instanceof GdMetrics ) {
-			return array(
-				'ok'     => false,
-				'font'   => $font,
-				'reason' => sprintf( 'no bundled font covers the %s script', $script ),
-			);
+		if ( Script::COMMON !== $script ) {
+			throw new UnsupportedScriptException( $script, 'no available font has these characters' );
 		}
 
 		return array(
-			'ok'     => true,
-			'font'   => $font,
-			'reason' => '',
+			'font' => $font,
+			'text' => Str::collapse_whitespace( str_replace( $missing, '', $text ) ),
 		);
 	}
 

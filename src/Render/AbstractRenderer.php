@@ -463,6 +463,15 @@ abstract class AbstractRenderer implements Renderer {
 			(string) ( $declared['family'] ?? '' )
 		);
 
+		$covered = $context->fonts->cover( $font, $text );
+
+		if ( $covered['text'] !== $text ) {
+			$context->degrade( 'characters_dropped' );
+		}
+
+		$font = $covered['font'];
+		$text = $covered['text'];
+
 		$engine = new TextLayout( $this->metrics() );
 		$layout = $engine->layout( $text, LayoutSpec::from_layer( $layer ), $font );
 

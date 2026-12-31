@@ -87,7 +87,10 @@ final class SlimSEO extends AbstractIntegration {
 			return '';
 		}
 
-		return trim( (string) ( $data['facebook_image'] ?? $data['twitter_image'] ?? '' ) );
+		// Not a null check: Slim SEO stores an empty string for a field left blank.
+		$facebook = trim( (string) ( $data['facebook_image'] ?? '' ) );
+
+		return '' !== $facebook ? $facebook : trim( (string) ( $data['twitter_image'] ?? '' ) );
 	}
 
 	/**
