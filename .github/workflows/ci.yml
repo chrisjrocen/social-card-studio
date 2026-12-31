@@ -86,7 +86,8 @@ jobs:
 
   integration:
     name: WordPress ${{ matrix.wp }}, PHP ${{ matrix.php }}${{ matrix.multisite && ', multisite' || '' }}
-    runs-on: ubuntu-latest
+    # Pinned: the golden images depend on the FreeType version, which changes per release.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -160,7 +161,13 @@ jobs:
       - name: Install WordPress and the plugin
         run: bin/install-wp-tests.sh latest "$SCSTUDIO_WP_DIR" ${{ matrix.slug }}
 
-      - name: Check the tags it prints
+      - name: Check the page's tags once it is set up
+        run: composer test:integration -- --group seo-plugin
+
+      - name: Check the page's tags before its setup is finished
+        if: always()
+        env:
+          SCSTUDIO_SEO_FRESH: '1'
         run: composer test:integration -- --group seo-plugin
 
   editor:

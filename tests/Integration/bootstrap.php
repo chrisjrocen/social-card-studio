@@ -42,6 +42,20 @@ tests_add_filter(
 				static fn (): array => array( $seo_plugin )
 			);
 
+			// What finishing the plugin's setup wizard saves. Without it, Rank Math and
+			// SEOPress print no social tags.
+			if ( '1' !== getenv( 'SCSTUDIO_SEO_FRESH' ) ) {
+				tests_add_filter( 'pre_option_rank_math_registration_skip', static fn (): bool => true );
+				tests_add_filter( 'pre_option_seopress_toggle', static fn (): array => array( 'toggle-social' => '1' ) );
+				tests_add_filter(
+					'pre_option_seopress_social_option_name',
+					static fn (): array => array(
+						'seopress_social_facebook_og'  => '1',
+						'seopress_social_twitter_card' => '1',
+					)
+				);
+			}
+
 			require WP_PLUGIN_DIR . '/' . $seo_plugin;
 		}
 

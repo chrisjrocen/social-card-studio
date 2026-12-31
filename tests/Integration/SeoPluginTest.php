@@ -13,7 +13,9 @@ use ChrxDigital\SocialCardStudio\Delivery\SeoDetector;
 use ChrxDigital\SocialCardStudio\Storage\CardDirectory;
 
 /**
- * Run with SCSTUDIO_SEO_PLUGIN set to the plugin's main file.
+ * Run with SCSTUDIO_SEO_PLUGIN set to the plugin's main file. With SCSTUDIO_SEO_FRESH=1
+ * the plugin is left as installed, when some print no social tags. The card must then
+ * reach the page through our own.
  *
  * @group seo-plugin
  */
@@ -31,7 +33,9 @@ final class SeoPluginTest extends IntegrationTestCase {
 			$this->markTestSkipped( 'SCSTUDIO_SEO_PLUGIN is not set.' );
 		}
 
-		$this->assertNotNull( $this->service( SeoDetector::class )->active(), 'The plugin was not detected.' );
+		if ( ! $this->is_fresh() ) {
+			$this->assertNotNull( $this->service( SeoDetector::class )->active(), 'The plugin was not detected.' );
+		}
 	}
 
 	/**
@@ -79,7 +83,19 @@ final class SeoPluginTest extends IntegrationTestCase {
 
 		// Nothing but markup belongs in a head.
 		$this->assertStringNotContainsString( $card, wp_strip_all_tags( $head ) );
-		$this->assertStringNotContainsString( '<!-- Social Card Studio -->', $head );
+
+		if ( null !== $this->service( SeoDetector::class )->active() ) {
+			$this->assertStringNotContainsString( '<!-- Social Card Studio -->', $head );
+		}
+	}
+
+	/**
+	 * Whether the plugin is left as installed.
+	 *
+	 * @return bool True when its setup was not finished.
+	 */
+	private function is_fresh(): bool {
+		return '1' === getenv( 'SCSTUDIO_SEO_FRESH' );
 	}
 
 	/**

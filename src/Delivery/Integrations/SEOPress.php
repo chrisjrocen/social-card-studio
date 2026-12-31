@@ -48,14 +48,23 @@ final class SEOPress extends AbstractIntegration {
 	}
 
 	/**
-	 * Whether SEOPress is present.
+	 * Whether SEOPress is present and prints social tags.
+	 *
+	 * Its Open Graph tags are off until its setup wizard, or someone, turns them on.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @return bool True when active.
 	 */
 	public function is_active(): bool {
-		return defined( 'SEOPRESS_VERSION' ) || function_exists( 'seopress_get_service' );
+		if ( ! defined( 'SEOPRESS_VERSION' ) && ! function_exists( 'seopress_get_service' ) ) {
+			return false;
+		}
+
+		$features = (array) get_option( 'seopress_toggle', array() );
+		$social   = (array) get_option( 'seopress_social_option_name', array() );
+
+		return '1' === (string) ( $features['toggle-social'] ?? '' ) && '1' === (string) ( $social['seopress_social_facebook_og'] ?? '' );
 	}
 
 	/**

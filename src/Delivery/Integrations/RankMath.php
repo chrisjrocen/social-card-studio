@@ -48,14 +48,23 @@ final class RankMath extends AbstractIntegration {
 	}
 
 	/**
-	 * Whether Rank Math is present.
+	 * Whether Rank Math is present and working.
+	 *
+	 * Until someone connects an account or skips that step, Rank Math prints nothing on
+	 * the front end. Leaving the tags to it would then leave the page without any.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @return bool True when active.
 	 */
 	public function is_active(): bool {
-		return defined( 'RANK_MATH_VERSION' ) || class_exists( '\RankMath' );
+		if ( ! defined( 'RANK_MATH_VERSION' ) && ! class_exists( '\RankMath' ) ) {
+			return false;
+		}
+
+		$unregistered = array( '\RankMath\Helper', 'is_invalid_registration' );
+
+		return ! is_callable( $unregistered ) || ! $unregistered();
 	}
 
 	/**
