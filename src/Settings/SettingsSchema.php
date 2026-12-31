@@ -55,6 +55,8 @@ final class SettingsSchema {
 				'quality' => 82,
 			),
 			'media_library_mode'       => false,
+			// Off by default: Gravatar is a third party, and contacting one needs consent.
+			'fetch_avatars'            => false,
 			'alt_text_pattern'         => '{{headline}} — {{site_name}}',
 			'delete_data_on_uninstall' => false,
 		);
@@ -145,6 +147,7 @@ final class SettingsSchema {
 					),
 				),
 				'media_library_mode'       => array( 'type' => 'bool' ),
+				'fetch_avatars'            => array( 'type' => 'bool' ),
 				'alt_text_pattern'         => array(
 					'type'      => 'string',
 					'maxlength' => 200,

@@ -13,6 +13,9 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio\Admin;
 
+use ChrxDigital\SocialCardStudio\Delivery\Endpoint;
+use ChrxDigital\SocialCardStudio\Delivery\SeoDetector;
+use ChrxDigital\SocialCardStudio\Generation\Scheduler;
 use ChrxDigital\SocialCardStudio\Render\BundledFonts;
 use ChrxDigital\SocialCardStudio\Render\FontResolver;
 use ChrxDigital\SocialCardStudio\Render\Script;
@@ -45,13 +48,19 @@ final class DiagnosticsPage {
 	 * @param CardDirectory $directory Uploads directory.
 	 * @param Log           $log       Event log.
 	 * @param FontResolver  $fonts     Font resolution chain.
+	 * @param SeoDetector   $seo       SEO plugin detection.
+	 * @param Scheduler     $scheduler Background queue.
+	 * @param Endpoint      $endpoint  Lazy endpoint.
 	 */
 	public function __construct(
 		private readonly Env $env,
 		private readonly Settings $settings,
 		private readonly CardDirectory $directory,
 		private readonly Log $log,
-		private readonly FontResolver $fonts
+		private readonly FontResolver $fonts,
+		private readonly SeoDetector $seo,
+		private readonly Scheduler $scheduler,
+		private readonly Endpoint $endpoint
 	) {}
 
 	/**
@@ -190,20 +199,35 @@ final class DiagnosticsPage {
 		);
 		$this->row(
 			__( 'Permalinks', 'social-card-studio' ),
-			$env['permalink_pretty']
-				? $this->yes( __( 'pretty — the card route can be registered', 'social-card-studio' ) )
-				: $this->warn( __( 'plain — the lazy card endpoint will use its query-string fallback', 'social-card-studio' ) ),
+			$this->permalink_summary(),
 			true
 		);
 		$this->row( __( 'Settings fingerprint', 'social-card-studio' ), $this->settings->fingerprint() );
 		$this->close_table();
 
 		$this->render_fonts();
-		$this->render_stubs();
+		$this->render_delivery();
 		$this->render_events();
 		$this->render_flush_button();
 
 		echo '</div>';
+	}
+
+	/**
+	 * Describes which form card URLs take.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string HTML.
+	 */
+	private function permalink_summary(): string {
+		if ( $this->endpoint->has_pretty_route() ) {
+			return $this->yes( __( 'pretty, and the card route is registered', 'social-card-studio' ) );
+		}
+
+		return '' === (string) get_option( 'permalink_structure' )
+			? $this->warn( __( 'plain, so card links use a query string', 'social-card-studio' ) )
+			: $this->warn( __( 'pretty, but the card route is missing, so card links use a query string. Save Settings, Permalinks once to restore it.', 'social-card-studio' ) );
 	}
 
 	/**
@@ -322,33 +346,67 @@ final class DiagnosticsPage {
 	}
 
 	/**
-	 * Renders the checks that later modules will fill in.
+	 * Renders what the plugin works with on this site.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
-	private function render_stubs(): void {
-		$this->open_table( __( 'Not yet implemented', 'social-card-studio' ) );
+	private function render_delivery(): void {
+		$this->open_table( __( 'Delivery', 'social-card-studio' ) );
 
-		$stubs = array(
-			__( 'Detected SEO plugin', 'social-card-studio' ) => 'M6',
-			__( 'Action Scheduler status', 'social-card-studio' ) => 'M7',
+		$seo = $this->seo->active();
+
+		$this->row(
+			__( 'SEO plugin', 'social-card-studio' ),
+			null === $seo
+				? __( 'none detected, so this plugin prints the og: and twitter: tags itself', 'social-card-studio' )
+				: sprintf(
+					/* translators: %s: SEO plugin name. */
+					__( '%s, which prints the tags and is given our image', 'social-card-studio' ),
+					$seo->name()
+				)
 		);
 
-		foreach ( $stubs as $label => $module ) {
+		$this->row( __( 'Priority', 'social-card-studio' ), __( 'An image someone picked by hand in the SEO plugin wins over a card', 'social-card-studio' ) );
+
+		$status = $this->scheduler->status();
+		$health = $this->scheduler->health();
+
+		$this->row(
+			__( 'Background queue', 'social-card-studio' ),
+			'action-scheduler' === $status['engine']
+				/* translators: %s: version number. */
+				? $this->yes( sprintf( __( 'Action Scheduler %s', 'social-card-studio' ), $status['version'] ) )
+				: $this->warn( __( 'WP-Cron, because Action Scheduler did not load', 'social-card-studio' ) ),
+			true
+		);
+
+		$this->row( __( 'Waiting', 'social-card-studio' ), number_format_i18n( $status['pending'] ) );
+
+		if ( 'action-scheduler' === $status['engine'] ) {
 			$this->row(
-				$label,
-				'<em>' . esc_html(
-					sprintf(
-						/* translators: %s: build module identifier, e.g. M3. */
-						__( 'arrives in module %s', 'social-card-studio' ),
-						$module
-					)
-				) . '</em>',
-				true
+				__( 'Last run', 'social-card-studio' ),
+				$health['last_run'] > 0
+					/* translators: %s: time difference, e.g. "5 minutes". */
+					? sprintf( __( '%s ago', 'social-card-studio' ), human_time_diff( $health['last_run'] ) )
+					: __( 'nothing has run yet', 'social-card-studio' )
 			);
 		}
+
+		$this->row(
+			__( 'Queue health', 'social-card-studio' ),
+			0 === $health['overdue']
+				? $this->yes( __( 'on time', 'social-card-studio' ) )
+				: $this->warn(
+					sprintf(
+						/* translators: %s: number of jobs. */
+						_n( '%s job is more than 15 minutes late. WP-Cron may not be running on this site.', '%s jobs are more than 15 minutes late. WP-Cron may not be running on this site.', $health['overdue'], 'social-card-studio' ),
+						number_format_i18n( $health['overdue'] )
+					)
+				),
+			true
+		);
 
 		$this->close_table();
 	}

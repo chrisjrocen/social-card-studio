@@ -333,6 +333,19 @@ final class CardStore {
 	}
 
 	/**
+	 * Every card file on disk.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return string[] Paths relative to the card directory.
+	 */
+	public function files(): array {
+		$base = trailingslashit( $this->directory->path() );
+
+		return array_map( static fn ( string $file ): string => substr( $file, strlen( $base ) ), $this->all_files() );
+	}
+
+	/**
 	 * Every card file in the store.
 	 *
 	 * @since 0.1.0

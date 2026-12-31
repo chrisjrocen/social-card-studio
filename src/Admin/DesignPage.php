@@ -435,14 +435,17 @@ final class DesignPage {
 
 		foreach ( $this->template_choices() as $id => $label ) {
 			printf(
-				'<label class="scstudio-gallery__item"><input type="radio" name="default_template" value="%1$s"%2$s /><span class="scstudio-gallery__thumb" data-template="%1$s"></span><span class="scstudio-gallery__label">%3$s</span></label>',
+				'<label class="scstudio-gallery__item"><input type="radio" name="default_template" value="%1$s"%2$s%4$s /><span class="scstudio-gallery__thumb" data-template="%1$s"></span><span class="scstudio-gallery__label">%3$s</span></label>',
 				esc_attr( $id ),
 				checked( $default, $id, false ),
-				esc_html( $label )
+				esc_html( $label ),
+				disabled( $this->settings->is_locked( 'default_template' ), true, false )
 			);
 		}
 
 		echo '</fieldset>';
+
+		LockNote::render( $this->settings, 'default_template' );
 
 		$this->render_per_type();
 	}
@@ -540,24 +543,33 @@ final class DesignPage {
 
 		echo '<tr><th scope="row"><label for="scstudio-accent">' . esc_html__( 'Accent colour', 'social-card-studio' ) . '</label></th><td>';
 		printf(
-			'<input type="text" id="scstudio-accent" name="accent" class="scstudio-color" value="%s" data-default-color="#2563EB" />',
-			esc_attr( (string) $this->settings->get( 'brand.accent', '#2563EB' ) )
+			'<input type="text" id="scstudio-accent" name="accent" class="scstudio-color" value="%s" data-default-color="#2563EB"%s />',
+			esc_attr( (string) $this->settings->get( 'brand.accent', '#2563EB' ) ),
+			disabled( $this->settings->is_locked( 'brand.accent' ), true, false )
 		);
+
+		LockNote::render( $this->settings, 'brand.accent' );
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row"><label for="scstudio-alt">' . esc_html__( 'Alt text', 'social-card-studio' ) . '</label></th><td>';
 		printf(
-			'<input type="text" id="scstudio-alt" name="alt_text_pattern" class="regular-text" maxlength="200" value="%s" />',
-			esc_attr( (string) $this->settings->get( 'alt_text_pattern', '' ) )
+			'<input type="text" id="scstudio-alt" name="alt_text_pattern" class="regular-text" maxlength="200" value="%s"%s />',
+			esc_attr( (string) $this->settings->get( 'alt_text_pattern', '' ) ),
+			disabled( $this->settings->is_locked( 'alt_text_pattern' ), true, false )
 		);
+
+		LockNote::render( $this->settings, 'alt_text_pattern' );
 		echo '<p class="description">' . esc_html__( 'Tokens: {{headline}}, {{site_name}}, {{author_name}}, {{primary_term}}, {{excerpt}}. Authors can still write their own per post.', 'social-card-studio' ) . '</p>';
 		echo '</td></tr>';
 
 		echo '<tr><th scope="row"><label for="scstudio-quality">' . esc_html__( 'Image quality', 'social-card-studio' ) . '</label></th><td>';
 		printf(
-			'<input type="number" id="scstudio-quality" name="quality" min="40" max="100" step="1" class="small-text" value="%d" />',
-			(int) $this->settings->get( 'output.quality', 82 )
+			'<input type="number" id="scstudio-quality" name="quality" min="40" max="100" step="1" class="small-text" value="%d"%s />',
+			(int) $this->settings->get( 'output.quality', 82 ),
+			disabled( $this->settings->is_locked( 'output.quality' ), true, false )
 		);
+
+		LockNote::render( $this->settings, 'output.quality' );
 		echo '<p class="description">' . esc_html__( 'JPEG quality, 40–100. Higher looks sharper and makes a larger file; 82 suits most sites.', 'social-card-studio' ) . '</p>';
 		echo '</td></tr>';
 

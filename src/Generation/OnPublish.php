@@ -14,6 +14,7 @@ namespace ChrxDigital\SocialCardStudio\Generation;
 
 use ChrxDigital\SocialCardStudio\Card\CardRepository;
 use ChrxDigital\SocialCardStudio\Settings\Settings;
+use ChrxDigital\SocialCardStudio\Storage\Lifecycle;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -60,6 +61,8 @@ final class OnPublish {
 		add_action( 'deleted_post_meta', array( $this, 'on_meta_changed' ), 10, 3 );
 		add_action( 'set_object_terms', array( $this, 'on_terms_changed' ), 10, 6 );
 		add_action( 'scstudio_settings_changed', array( $this, 'on_settings_changed' ) );
+		// Covers what saves no plugin setting: a new install, a renamed site, a new logo.
+		add_action( Lifecycle::CRON_HOOK, array( $this, 'on_settings_changed' ) );
 	}
 
 	/**

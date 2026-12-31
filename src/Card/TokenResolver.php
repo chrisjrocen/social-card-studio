@@ -352,9 +352,10 @@ final class TokenResolver {
 	/**
 	 * Resolves the author avatar URL.
 	 *
-	 * Gravatar is a remote host. Per SPEC §8 this is skipped entirely when avatars are
-	 * switched off or external requests are blocked, and the answer is cached for 30
-	 * days so that a bulk backfill does not make one request per post.
+	 * Gravatar is a remote host, so nothing is requested from it unless an administrator
+	 * has turned that on. Per SPEC §8 it is also skipped when avatars are switched off or
+	 * external requests are blocked, and the answer is cached for 30 days so that a bulk
+	 * backfill does not make one request per post.
 	 *
 	 * @since 0.1.0
 	 *
@@ -364,6 +365,23 @@ final class TokenResolver {
 	 */
 	private function author_avatar( int $author_id ): string {
 		if ( ! get_option( 'show_avatars' ) ) {
+			return '';
+		}
+
+		$url = (string) get_avatar_url( $author_id, array( 'size' => 96 ) );
+
+		if ( '' === $url ) {
+			return '';
+		}
+
+		// An avatar plugin that stores pictures in uploads involves no request at all.
+		if ( ! $this->is_remote( $url ) ) {
+			return $this->local_avatar_path( $url );
+		}
+
+		// Decided before the cache is read, so switching the setting off takes effect at
+		// once instead of when a picture downloaded earlier expires.
+		if ( ! (bool) $this->settings->get( 'fetch_avatars', false ) ) {
 			return '';
 		}
 
@@ -379,14 +397,6 @@ final class TokenResolver {
 			delete_transient( $key );
 		}
 
-		$url = (string) get_avatar_url( $author_id, array( 'size' => 96 ) );
-
-		if ( '' === $url ) {
-			set_transient( $key, '', self::AVATAR_TTL );
-
-			return '';
-		}
-
 		/*
 		 * The renderers can only open local files — an image layer whose source is a
 		 * URL is refused outright by the Card Document rules in SPEC §18.3. So a
@@ -394,9 +404,11 @@ final class TokenResolver {
 		 * path rather than to the URL. Returning the URL would mean every avatar layer
 		 * silently collapsed.
 		 */
-		$path = $this->is_remote( $url ) ? $this->cache_remote_avatar( $url ) : $this->local_avatar_path( $url );
+		$path = $this->cache_remote_avatar( $url );
 
-		set_transient( $key, $path, self::AVATAR_TTL );
+		// A failure is remembered too, or a backfill would retry it for every post, but
+		// not for a month: Gravatar being down for a minute should not cost that.
+		set_transient( $key, $path, '' === $path ? HOUR_IN_SECONDS : self::AVATAR_TTL );
 
 		return $path;
 	}

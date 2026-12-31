@@ -447,7 +447,7 @@ final class Backfill {
 	 *
 	 * @return int[] Post IDs.
 	 */
-	private function find_posts( array $filters, string $scope ): array {
+	public function find_posts( array $filters, string $scope ): array {
 		$enabled = array_map( 'strval', (array) $this->settings->get( 'enabled_post_types', array() ) );
 		$types   = (array) ( $filters['post_types'] ?? $enabled );
 

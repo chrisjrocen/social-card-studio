@@ -139,6 +139,57 @@ final class Log {
 	}
 
 	/**
+	 * Recent failures grouped by what went wrong, most frequent first.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param int $since Unix timestamp.
+	 *
+	 * @return array<int, array{signature: string, message: string, count: int}> Failures.
+	 */
+	public function failures_since( int $since ): array {
+		global $wpdb;
+
+		if ( ! EventsTable::exists() ) {
+			return array();
+		}
+
+		$table = EventsTable::name();
+		$blog  = is_multisite() ? get_current_blog_id() : 1;
+
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; every value is prepared.
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT mode, message FROM {$table} WHERE blog_id = %d AND created_at >= %s AND status = %s ORDER BY id DESC LIMIT 500",
+				$blog,
+				gmdate( 'Y-m-d H:i:s', $since ),
+				self::STATUS_ERROR
+			),
+			ARRAY_A
+		);
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$groups = array();
+
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$message = (string) ( $row['message'] ?? '' );
+
+			// Digits differ between two reports of one problem: sizes, offsets, IDs.
+			$signature = Hash::of( (string) ( $row['mode'] ?? '' ) . '|' . (string) preg_replace( '/\d+/', '#', $message ), 16 );
+
+			$groups[ $signature ] = array(
+				'signature' => $signature,
+				'message'   => $groups[ $signature ]['message'] ?? $message,
+				'count'     => ( $groups[ $signature ]['count'] ?? 0 ) + 1,
+			);
+		}
+
+		usort( $groups, static fn ( array $a, array $b ): int => $b['count'] <=> $a['count'] );
+
+		return $groups;
+	}
+
+	/**
 	 * Counts events of a status since a timestamp.
 	 *
 	 * @since 0.1.0

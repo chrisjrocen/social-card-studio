@@ -322,6 +322,22 @@ final class CardRepository {
 	}
 
 	/**
+	 * Every post that has a card record.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return int[] Post IDs.
+	 */
+	public function ids_with_card(): array {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Whole-site maintenance: a WP_Query would need every post type and status listed, and load each post.
+		$ids = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = %s", self::META_CARD ) );
+
+		return array_map( 'intval', $ids );
+	}
+
+	/**
 	 * Marks a post's card stale.
 	 *
 	 * @since 0.1.0
