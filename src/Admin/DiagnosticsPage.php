@@ -314,6 +314,12 @@ final class DiagnosticsPage {
 			true
 		);
 
+		$this->row(
+			__( 'Alphabets', 'social-card-studio' ),
+			esc_html__( 'The bundled fonts cover Latin alphabets, including African and European ones. A post titled in another alphabet uses the fallback image unless a font for it is supplied.', 'social-card-studio' ),
+			true
+		);
+
 		foreach ( $this->fonts->trace() as $role => $font ) {
 			$summary = sprintf(
 				/* translators: 1: font family, 2: weight, 3: chain step. */

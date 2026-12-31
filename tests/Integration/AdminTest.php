@@ -76,8 +76,15 @@ final class AdminTest extends IntegrationTestCase {
 
 		$this->assertSame( '', get_echo( array( $notices, 'render' ) ) );
 
-		$log->error( 'Not enough memory to allocate 1200 bytes.', array( 'mode' => 'memory' ) );
-		$log->error( 'Not enough memory to allocate 5400 bytes.', array( 'mode' => 'memory' ) );
+		foreach ( array( 1, 2, 2 ) as $attempt => $post_id ) {
+			$log->error(
+				"Not enough memory to allocate {$attempt}00 bytes.",
+				array(
+					'mode'    => 'memory',
+					'post_id' => $post_id,
+				)
+			);
+		}
 
 		$this->assertStringContainsString( '2 social cards could not be drawn', get_echo( array( $notices, 'render' ) ) );
 

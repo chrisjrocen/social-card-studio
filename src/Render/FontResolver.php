@@ -219,7 +219,7 @@ final class FontResolver {
 		}
 
 		if ( Script::COMMON !== $script ) {
-			throw new UnsupportedScriptException( $script, 'no available font has these characters' );
+			throw new UnsupportedScriptException( $script, 'no available font has its letters' );
 		}
 
 		return array(

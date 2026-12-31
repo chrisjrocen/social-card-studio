@@ -89,6 +89,10 @@ final class DeliveryTest extends IntegrationTestCase {
 
 		$page = $this->published( array( 'post_type' => 'page' ) );
 		$this->assertStringNotContainsString( esc_url( $url( $page ) ), $this->head( $page ) );
+
+		$undrawable = $this->published( array( 'post_title' => 'ሰላም ለዓለም' ) );
+		$this->service( CardRepository::class )->mark_failed( $undrawable, 'No font.' );
+		$this->assertStringNotContainsString( esc_url( $url( $undrawable ) ), $this->head( $undrawable ) );
 	}
 
 	/**

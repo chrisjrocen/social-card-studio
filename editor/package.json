@@ -12,6 +12,7 @@
 		"lint:js": "wp-scripts lint-js src"
 	},
 	"devDependencies": {
-		"@wordpress/scripts": "^30.27.0"
+		"@wordpress/scripts": "^30.27.0",
+		"typescript": "~5.9.0"
 	}
 }

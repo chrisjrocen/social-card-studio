@@ -62,6 +62,12 @@ final class LazyOffer {
 			return null;
 		}
 
+		// A card that could not be drawn will not draw on request either. The fallback
+		// image is better than a link that answers 404.
+		if ( '' !== $this->repository->failure( $post_id ) ) {
+			return null;
+		}
+
 		if ( ! in_array( (string) get_post_type( $post_id ), (array) $this->settings->get( 'enabled_post_types', array() ), true ) ) {
 			return null;
 		}

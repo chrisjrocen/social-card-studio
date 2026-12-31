@@ -83,8 +83,10 @@ final class GdMetrics implements MetricsProvider {
 			return 0.0;
 		}
 
-		// Lower-right minus lower-left is the advance, including leading side bearing.
-		$width = (float) ( $box[2] - $box[0] );
+		// The right edge is measured from the pen's starting point, so it is the advance.
+		// Subtracting the left edge would drop the first letter's side bearing, and
+		// tracked text would then draw its second letter against its first.
+		$width = (float) $box[2];
 
 		$this->cache[ $key ] = $width + TextLayout::tracking_width( $text, $size, $tracking );
 

@@ -9,9 +9,14 @@
 
 import { layout, canvasMetrics } from './layout.js';
 
-const TOKEN_PATTERN = /\{\{\s*([a-z][a-z0-9_]*(?:\s*\|\s*[a-z][a-z0-9_]*)*)\s*\}\}/g;
+const TOKEN_PATTERN =
+	/\{\{\s*([a-z][a-z0-9_]*(?:\s*\|\s*[a-z][a-z0-9_]*)*)\s*\}\}/g;
 
-/** Substitutes tokens, matching TokenResolver::apply(). */
+/**
+ * Substitutes tokens, matching TokenResolver::apply().
+ * @param {string} template Text with tokens.
+ * @param {Object} tokens   Resolved token map.
+ */
 export function applyTokens( template, tokens ) {
 	if ( ! template ) {
 		return '';
@@ -31,19 +36,29 @@ export function applyTokens( template, tokens ) {
 		.trim();
 }
 
-/** Whether a value is a lone `{{token}}`, matching Schema::is_color_token(). */
+/**
+ * Whether a value is a lone `{{token}}`, matching Schema::is_color_token().
+ * @param {string} value Colour or token.
+ */
 function isColorToken( value ) {
-	return /^\{\{[a-z][a-z0-9_]*(\|[a-z][a-z0-9_]*)*\}\}$/.test( String( value || '' ) );
+	return /^\{\{[a-z][a-z0-9_]*(\|[a-z][a-z0-9_]*)*\}\}$/.test(
+		String( value || '' )
+	);
 }
 
 function resolveColor( value, tokens ) {
 	if ( ! value ) {
 		return '';
 	}
-	return isColorToken( value ) ? applyTokens( value, tokens ) : String( value );
+	return isColorToken( value )
+		? applyTokens( value, tokens )
+		: String( value );
 }
 
-/** Converts #RRGGBBAA to rgba(), which CSS understands everywhere. */
+/**
+ * Converts #RRGGBBAA to rgba(), which CSS understands everywhere.
+ * @param {string} value Colour or token.
+ */
 function cssColor( value ) {
 	const hex = String( value || '' ).trim();
 
@@ -69,12 +84,21 @@ function fontFor( fonts, role, weight ) {
 	};
 }
 
-/** Builds the CSS gradient for a gradient layer. */
+/**
+ * Builds the CSS gradient for a gradient layer.
+ * @param {Object} layer  Card layer.
+ * @param {Object} tokens Resolved token map.
+ */
 function gradientCss( layer, tokens ) {
 	const stops = ( layer.stops || [] )
 		.slice()
 		.sort( ( a, b ) => a.at - b.at )
-		.map( ( stop ) => `${ cssColor( resolveColor( stop.color, tokens ) ) } ${ ( stop.at * 100 ).toFixed( 2 ) }%` );
+		.map(
+			( stop ) =>
+				`${ cssColor( resolveColor( stop.color, tokens ) ) } ${ (
+					stop.at * 100
+				).toFixed( 2 ) }%`
+		);
 
 	if ( stops.length < 2 ) {
 		return '';
@@ -83,7 +107,10 @@ function gradientCss( layer, tokens ) {
 	// The server snaps to quarter turns, so the preview must too or the two disagree.
 	const angle = ( ( ( layer.angle ?? 90 ) % 360 ) + 360 ) % 360;
 	const snapped = ( Math.round( angle / 90 ) * 90 ) % 360;
-	const direction = { 0: 'to right', 90: 'to bottom', 180: 'to left', 270: 'to top' }[ snapped ] || 'to bottom';
+	const direction =
+		{ 0: 'to right', 90: 'to bottom', 180: 'to left', 270: 'to top' }[
+			snapped
+		] || 'to bottom';
 
 	return `linear-gradient(${ direction }, ${ stops.join( ', ' ) })`;
 }
@@ -136,7 +163,8 @@ export function renderPreview( container, document_, tokens, options = {} ) {
 	container.style.overflow = 'hidden';
 	container.style.width = `${ canvas.w * scale }px`;
 	container.style.height = `${ canvas.h * scale }px`;
-	container.style.background = cssColor( resolveColor( canvas.bg, tokens ) ) || '#000';
+	container.style.background =
+		cssColor( resolveColor( canvas.bg, tokens ) ) || '#000';
 	container.style.borderRadius = '3px';
 
 	const metrics = canvasMetrics();
@@ -161,13 +189,16 @@ export function renderPreview( container, document_, tokens, options = {} ) {
 				img.src = url;
 				img.alt = '';
 				place( img, layer.box, scale );
-				img.style.objectFit = layer.fit === 'contain' ? 'contain' : 'cover';
+				img.style.objectFit =
+					layer.fit === 'contain' ? 'contain' : 'cover';
 				img.style.opacity = String( layer.opacity ?? 1 );
 
 				if ( layer.shape === 'circle' ) {
 					img.style.borderRadius = '50%';
 				} else if ( layer.shape === 'rounded' ) {
-					img.style.borderRadius = `${ ( layer.radius ?? 0 ) * scale }px`;
+					img.style.borderRadius = `${
+						( layer.radius ?? 0 ) * scale
+					}px`;
 				}
 
 				if ( layer.effects?.grayscale ) {
@@ -189,13 +220,17 @@ export function renderPreview( container, document_, tokens, options = {} ) {
 			if ( layer.type === 'shape' ) {
 				const div = window.document.createElement( 'div' );
 				place( div, layer.box, scale );
-				div.style.background = cssColor( resolveColor( layer.fill, tokens ) );
+				div.style.background = cssColor(
+					resolveColor( layer.fill, tokens )
+				);
 				div.style.opacity = String( layer.opacity ?? 1 );
 
 				if ( layer.shape === 'circle' ) {
 					div.style.borderRadius = '50%';
 				} else if ( layer.shape === 'rounded-rect' ) {
-					div.style.borderRadius = `${ ( layer.radius ?? 0 ) * scale }px`;
+					div.style.borderRadius = `${
+						( layer.radius ?? 0 ) * scale
+					}px`;
 				}
 
 				container.appendChild( div );
@@ -210,7 +245,11 @@ export function renderPreview( container, document_, tokens, options = {} ) {
 					continue;
 				}
 
-				const font = fontFor( fonts, layer.font?.role, layer.font?.weight );
+				const font = fontFor(
+					fonts,
+					layer.font?.role,
+					layer.font?.weight
+				);
 				const spec = specFromLayer( layer );
 				const result = layout( text, spec, font, metrics, false );
 
@@ -231,17 +270,27 @@ export function renderPreview( container, document_, tokens, options = {} ) {
 					// The engine gives a baseline; CSS positions a box, so the span is
 					// placed by its top edge and the baseline is reached with a matching
 					// line-height.
-					span.style.top = `${ ( line.baseline - result.size ) * scale }px`;
+					span.style.top = `${
+						( line.baseline - result.size ) * scale
+					}px`;
 					span.style.lineHeight = `${ result.size * scale }px`;
 					span.style.fontFamily = `'${ font.family }', system-ui, sans-serif`;
 					span.style.fontWeight = String( font.weight );
 					span.style.fontSize = `${ result.size * scale }px`;
-					span.style.letterSpacing = `${ spec.tracking * result.size * scale }px`;
-					span.style.color = cssColor( resolveColor( layer.color, tokens ) ) || '#fff';
+					span.style.letterSpacing = `${
+						spec.tracking * result.size * scale
+					}px`;
+					span.style.color =
+						cssColor( resolveColor( layer.color, tokens ) ) ||
+						'#fff';
 					span.style.whiteSpace = 'pre';
 
 					if ( layer.shadow?.blur ) {
-						span.style.textShadow = `${ ( layer.shadow.x ?? 0 ) * scale }px ${ ( layer.shadow.y ?? 0 ) * scale }px ${ ( layer.shadow.blur ?? 0 ) * scale }px ${ cssColor( layer.shadow.color ) }`;
+						span.style.textShadow = `${
+							( layer.shadow.x ?? 0 ) * scale
+						}px ${ ( layer.shadow.y ?? 0 ) * scale }px ${
+							( layer.shadow.blur ?? 0 ) * scale
+						}px ${ cssColor( layer.shadow.color ) }`;
 					}
 
 					container.appendChild( span );

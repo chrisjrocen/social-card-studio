@@ -141,6 +141,8 @@ final class Log {
 	/**
 	 * Recent failures grouped by what went wrong, most frequent first.
 	 *
+	 * Counts cards, not attempts: one post retried five times is one failure.
+	 *
 	 * @since 1.0.0
 	 *
 	 * @param int $since Unix timestamp.
@@ -160,7 +162,7 @@ final class Log {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; every value is prepared.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT mode, message FROM {$table} WHERE blog_id = %d AND created_at >= %s AND status = %s ORDER BY id DESC LIMIT 500",
+				"SELECT post_id, mode, message FROM {$table} WHERE blog_id = %d AND created_at >= %s AND status = %s ORDER BY id DESC LIMIT 500",
 				$blog,
 				gmdate( 'Y-m-d H:i:s', $since ),
 				self::STATUS_ERROR
@@ -170,12 +172,19 @@ final class Log {
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
 		$groups = array();
+		$seen   = array();
 
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
 			$message = (string) ( $row['message'] ?? '' );
 
 			// Digits differ between two reports of one problem: sizes, offsets, IDs.
 			$signature = Hash::of( (string) ( $row['mode'] ?? '' ) . '|' . (string) preg_replace( '/\d+/', '#', $message ), 16 );
+
+			if ( isset( $seen[ $signature ][ (int) $row['post_id'] ] ) ) {
+				continue;
+			}
+
+			$seen[ $signature ][ (int) $row['post_id'] ] = true;
 
 			$groups[ $signature ] = array(
 				'signature' => $signature,
@@ -190,14 +199,14 @@ final class Log {
 	}
 
 	/**
-	 * Counts events of a status since a timestamp.
+	 * Counts cards with an event of a status since a timestamp.
 	 *
 	 * @since 0.1.0
 	 *
 	 * @param string $status One of the STATUS_* constants.
 	 * @param int    $since  Unix timestamp (UTC).
 	 *
-	 * @return int Matching row count.
+	 * @return int Number of different cards.
 	 */
 	public function count_since( string $status, int $since ): int {
 		global $wpdb;
@@ -212,7 +221,7 @@ final class Log {
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; every value is prepared.
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$table} WHERE blog_id = %d AND status = %s AND created_at >= %s",
+				"SELECT COUNT(DISTINCT COALESCE(post_id, 0)) FROM {$table} WHERE blog_id = %d AND status = %s AND created_at >= %s",
 				$blog,
 				$status,
 				gmdate( 'Y-m-d H:i:s', $since )
