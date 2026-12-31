@@ -347,7 +347,7 @@ final class Settings {
 				continue;
 			}
 
-			if ( is_array( $value ) && isset( $base[ $key ] ) && is_array( $base[ $key ] ) && array() !== $base[ $key ] && ! array_is_list( $value ) ) {
+			if ( is_array( $value ) && isset( $base[ $key ] ) && is_array( $base[ $key ] ) && array() !== $base[ $key ] && array_values( $value ) !== $value ) {
 				$base[ $key ] = $this->deep_merge( $base[ $key ], $value, $strict );
 
 				continue;

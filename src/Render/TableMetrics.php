@@ -12,6 +12,8 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio\Render;
 
+use ChrxDigital\SocialCardStudio\Support\Str;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -107,13 +109,7 @@ final class TableMetrics implements MetricsProvider {
 		$characters = preg_split( '//u', $text, -1, PREG_SPLIT_NO_EMPTY );
 
 		foreach ( is_array( $characters ) ? $characters : array() as $character ) {
-			$codepoint = mb_ord( $character, 'UTF-8' );
-
-			if ( false === $codepoint ) {
-				continue;
-			}
-
-			$units += $this->advances[ $codepoint ] ?? $this->default_advance;
+			$units += $this->advances[ Str::codepoint( $character ) ] ?? $this->default_advance;
 		}
 
 		$width = ( $units / $this->units_per_em ) * $size;

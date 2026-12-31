@@ -148,9 +148,8 @@ final class Lifecycle {
 				// phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- A bounded one-off cleanup on an explicit deletion, not a page-load query.
 				'posts_per_page' => 200,
 				'fields'         => 'ids',
-				'meta_key'       => '_thumbnail_id',
-				'meta_value'     => (string) $attachment_id,
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- A one-off cleanup on an explicit user action, not a page-load query.
+				'meta_key'       => '_thumbnail_id', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- A one-off cleanup on an explicit user action.
+				'meta_value'     => (string) $attachment_id, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- As above.
 			)
 		);
 
@@ -244,8 +243,7 @@ final class Lifecycle {
 				// phpcs:ignore WordPress.WP.PostsPerPage.posts_per_page_posts_per_page -- A bounded one-off cleanup after the site logo is deleted.
 				'posts_per_page' => 500,
 				'fields'         => 'ids',
-				'meta_key'       => CardRepository::META_CARD,
-				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- A one-off cleanup on an explicit user action.
+				'meta_key'       => CardRepository::META_CARD, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- A one-off cleanup on an explicit user action.
 			)
 		);
 
@@ -272,8 +270,8 @@ final class Lifecycle {
 
 		$table = EventsTable::name();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; the value is prepared.
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE post_id = %d", $post_id ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE post_id = %d', $table, $post_id ) );
 	}
 
 	/**

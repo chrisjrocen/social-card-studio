@@ -80,8 +80,8 @@ final class SettingsPage {
 
 		check_admin_referer( 'scstudio_settings' );
 
-		$types = isset( $_POST['enabled_post_types'] ) ? (array) wp_unslash( $_POST['enabled_post_types'] ) : array();
-		$types = array_values( array_intersect( array_map( 'sanitize_key', $types ), array_keys( $this->available_types() ) ) );
+		$types = isset( $_POST['enabled_post_types'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['enabled_post_types'] ) ) : array();
+		$types = array_values( array_intersect( $types, array_keys( $this->available_types() ) ) );
 
 		// Saved over the stored settings, not the defaults, so keys this screen does
 		// not show are kept as they are.

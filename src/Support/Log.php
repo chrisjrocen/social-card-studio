@@ -124,16 +124,17 @@ final class Log {
 		$table = EventsTable::name();
 		$blog  = is_multisite() ? get_current_blog_id() : 1;
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; every value is prepared.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$table} WHERE blog_id = %d ORDER BY id DESC LIMIT %d",
+				'SELECT * FROM %i WHERE blog_id = %d ORDER BY id DESC LIMIT %d',
+				$table,
 				$blog,
 				$limit
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		return is_array( $rows ) ? $rows : array();
 	}
@@ -159,17 +160,18 @@ final class Log {
 		$table = EventsTable::name();
 		$blog  = is_multisite() ? get_current_blog_id() : 1;
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; every value is prepared.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT post_id, mode, message FROM {$table} WHERE blog_id = %d AND created_at >= %s AND status = %s ORDER BY id DESC LIMIT 500",
+				'SELECT post_id, mode, message FROM %i WHERE blog_id = %d AND created_at >= %s AND status = %s ORDER BY id DESC LIMIT 500',
+				$table,
 				$blog,
 				gmdate( 'Y-m-d H:i:s', $since ),
 				self::STATUS_ERROR
 			),
 			ARRAY_A
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		$groups = array();
 		$seen   = array();
@@ -218,16 +220,17 @@ final class Log {
 		$table = EventsTable::name();
 		$blog  = is_multisite() ? get_current_blog_id() : 1;
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; every value is prepared.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
 		$count = $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(DISTINCT COALESCE(post_id, 0)) FROM {$table} WHERE blog_id = %d AND status = %s AND created_at >= %s",
+				'SELECT COUNT(DISTINCT COALESCE(post_id, 0)) FROM %i WHERE blog_id = %d AND status = %s AND created_at >= %s',
+				$table,
 				$blog,
 				$status,
 				gmdate( 'Y-m-d H:i:s', $since )
 			)
 		);
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		return (int) $count;
 	}
@@ -251,22 +254,23 @@ final class Log {
 		$table   = EventsTable::name();
 		$deleted = 0;
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name derived from $wpdb->base_prefix; every value is prepared.
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The plugin's own table.
 		if ( $retain_days > 0 ) {
 			$deleted += (int) $wpdb->query(
 				$wpdb->prepare(
-					"DELETE FROM {$table} WHERE created_at < %s",
+					'DELETE FROM %i WHERE created_at < %s',
+					$table,
 					gmdate( 'Y-m-d H:i:s', time() - ( $retain_days * DAY_IN_SECONDS ) )
 				)
 			);
 		}
 
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) );
 
 		if ( $total > EventsTable::MAX_ROWS ) {
 			$excess = $total - EventsTable::MAX_ROWS;
 
-			$deleted += (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} ORDER BY id ASC LIMIT %d", $excess ) );
+			$deleted += (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i ORDER BY id ASC LIMIT %d', $table, $excess ) );
 
 			$this->record(
 				self::TYPE_BACKFILL,
@@ -274,7 +278,7 @@ final class Log {
 				array( 'message' => sprintf( 'Event table exceeded %d rows; trimmed %d oldest.', EventsTable::MAX_ROWS, $excess ) )
 			);
 		}
-		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		return $deleted;
 	}

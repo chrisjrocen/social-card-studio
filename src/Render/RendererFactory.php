@@ -16,6 +16,8 @@ use ChrxDigital\SocialCardStudio\Storage\CardDirectory;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught by the generator and logged; escaped wherever the log is shown.
+
 /**
  * Picks the best renderer this server can run.
  *

@@ -170,14 +170,13 @@ final class MediaLibraryBridge {
 	private function attachment_for( string $absolute ): int {
 		$found = get_posts(
 			array(
-				'post_type'        => 'attachment',
-				'post_status'      => 'any',
-				'posts_per_page'   => 1,
-				'fields'           => 'ids',
-				'no_found_rows'    => true,
-				'suppress_filters' => true,
+				'post_type'      => 'attachment',
+				'post_status'    => 'any',
+				'posts_per_page' => 1,
+				'fields'         => 'ids',
+				'no_found_rows'  => true,
 				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Only runs in a background render, and only in media library mode.
-				'meta_query'       => array(
+				'meta_query'     => array(
 					array(
 						'key'   => '_wp_attached_file',
 						'value' => _wp_relative_upload_path( $absolute ),
@@ -269,6 +268,7 @@ final class MediaLibraryBridge {
 	 * @return array<string, mixed> Filtered arguments.
 	 */
 	public function hide_from_grid( array $args ): array {
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- A NOT EXISTS clause is the only way to leave cards out, and only in media library mode.
 		$args['meta_query'] = $this->exclusion_clause( (array) ( $args['meta_query'] ?? array() ) );
 
 		return $args;
@@ -315,6 +315,7 @@ final class MediaLibraryBridge {
 			return $args;
 		}
 
+		// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- A NOT EXISTS clause is the only way to leave cards out, and only in media library mode.
 		$args['meta_query'] = $this->exclusion_clause( (array) ( $args['meta_query'] ?? array() ) );
 
 		return $args;

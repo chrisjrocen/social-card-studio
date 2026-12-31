@@ -119,4 +119,20 @@ final class StrTest extends TestCase {
 	public function test_graphemes_of_empty_string(): void {
 		$this->assertSame( array(), Str::graphemes( '' ) );
 	}
+
+	/**
+	 * Trimming the end of a cut must not eat part of a letter.
+	 */
+	public function test_truncate_words_keeps_letters_that_share_bytes_with_a_dash(): void {
+		$this->assertSame( 'ГОРОД…', Str::truncate_words( 'ГОРОД — столица', 9 ) );
+	}
+
+	/**
+	 * Codepoints are decoded without the mbstring extension.
+	 */
+	public function test_codepoint(): void {
+		foreach ( array( 'A', 'é', 'Д', 'ế', '😀' ) as $character ) {
+			$this->assertSame( mb_ord( $character, 'UTF-8' ), Str::codepoint( $character ) );
+		}
+	}
 }

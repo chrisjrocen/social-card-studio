@@ -11,6 +11,8 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio\Render;
 
+use ChrxDigital\SocialCardStudio\Support\Str;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -58,7 +60,7 @@ final class FontCoverage {
 				continue;
 			}
 
-			if ( ! self::contains( $ranges, (int) mb_ord( $character, 'UTF-8' ) ) ) {
+			if ( ! self::contains( $ranges, Str::codepoint( $character ) ) ) {
 				$missing[] = $character;
 			}
 		}

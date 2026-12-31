@@ -292,7 +292,7 @@ final class Endpoint {
 		$budget = (int) apply_filters( 'scstudio_lazy_timeout', self::RENDER_BUDGET );
 
 		if ( function_exists( 'set_time_limit' ) ) {
-			@set_time_limit( $budget + 5 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Disabled in safe-mode hosts; the budget check below still applies.
+			@set_time_limit( $budget + 5 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, Squiz.PHP.DiscouragedFunctions.Discouraged -- Limits this one image request; disabled on safe-mode hosts; the budget check below still applies.
 		}
 
 		$result = $this->generator->ensure( $post_id );

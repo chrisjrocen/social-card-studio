@@ -22,6 +22,8 @@ use ChrxDigital\SocialCardStudio\Support\Str;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught by the generator and logged; escaped wherever the log is shown.
+
 /**
  * Walks the layer list once, delegating each primitive to the engine.
  *

@@ -11,6 +11,8 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio;
 
+defined( 'ABSPATH' ) || exit;
+
 use ChrxDigital\SocialCardStudio\Admin\BackfillPage;
 use ChrxDigital\SocialCardStudio\Admin\ClassicMetabox;
 use ChrxDigital\SocialCardStudio\Admin\DesignPage;
@@ -57,8 +59,6 @@ use ChrxDigital\SocialCardStudio\Storage\MediaLibraryBridge;
 use ChrxDigital\SocialCardStudio\Templates\TemplateRegistry;
 use ChrxDigital\SocialCardStudio\Support\Env;
 use ChrxDigital\SocialCardStudio\Support\Log;
-
-defined( 'ABSPATH' ) || exit;
 
 /**
  * Wires services together and registers WordPress hooks.

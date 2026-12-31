@@ -622,13 +622,12 @@ final class DesignPage {
 	 */
 	private function posted_per_type(): array {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Nonce verified in handle().
-		$raw      = isset( $_POST['per_type_template'] ) ? (array) wp_unslash( $_POST['per_type_template'] ) : array();
+		$raw      = isset( $_POST['per_type_template'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['per_type_template'] ) ) : array();
 		$enabled  = $this->enabled_types();
 		$per_type = array();
 
 		foreach ( $raw as $type => $template ) {
-			$type     = sanitize_key( (string) $type );
-			$template = sanitize_key( (string) $template );
+			$type = sanitize_key( (string) $type );
 
 			if ( isset( $enabled[ $type ] ) && '' !== $template && $this->templates->exists( $template ) ) {
 				$per_type[ $type ] = $template;

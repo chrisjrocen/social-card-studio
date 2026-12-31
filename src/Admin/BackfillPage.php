@@ -481,10 +481,10 @@ final class BackfillPage {
 	private function filters_from_request(): array {
 		// Nonce verified by the caller.
 		// phpcs:disable WordPress.Security.NonceVerification.Missing
-		$types = isset( $_POST['post_types'] ) ? (array) wp_unslash( $_POST['post_types'] ) : array();
+		$types = isset( $_POST['post_types'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['post_types'] ) ) : array();
 
 		return array(
-			'post_types' => array_values( array_filter( array_map( 'sanitize_key', $types ) ) ),
+			'post_types' => array_values( array_filter( $types ) ),
 			'after'      => isset( $_POST['after'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['after'] ) ) : '',
 			'before'     => isset( $_POST['before'] ) ? sanitize_text_field( wp_unslash( (string) $_POST['before'] ) ) : '',
 			'scope'      => isset( $_POST['scope'] ) ? sanitize_key( wp_unslash( (string) $_POST['scope'] ) ) : Backfill::SCOPE_MISSING,

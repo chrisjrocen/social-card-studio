@@ -18,6 +18,8 @@ use ChrxDigital\SocialCardStudio\Support\Color;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Caught by the generator and logged; escaped wherever the log is shown.
+
 /**
  * Draws with GD.
  *

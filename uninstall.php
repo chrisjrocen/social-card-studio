@@ -77,19 +77,19 @@ function scstudio_uninstall_actions() {
 	$actions = $wpdb->prefix . 'actionscheduler_actions';
 	$logs    = $wpdb->prefix . 'actionscheduler_logs';
 
-	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Uninstall cleanup; table names derived from $wpdb->prefix.
+	// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Uninstall cleanup.
 	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $actions ) ) ) !== $actions ) {
 		return;
 	}
 
-	$hooks = "( 'scstudio_generate_card', 'scstudio_backfill_batch', 'scstudio_generate_home_card' )";
+	$hooks = array( 'scstudio_generate_card', 'scstudio_backfill_batch', 'scstudio_generate_home_card' );
 
 	if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $logs ) ) ) === $logs ) {
-		$wpdb->query( "DELETE l FROM {$logs} l INNER JOIN {$actions} a ON a.action_id = l.action_id WHERE a.hook IN {$hooks}" );
+		$wpdb->query( $wpdb->prepare( 'DELETE l FROM %i l INNER JOIN %i a ON a.action_id = l.action_id WHERE a.hook IN ( %s, %s, %s )', $logs, $actions, $hooks[0], $hooks[1], $hooks[2] ) );
 	}
 
-	$wpdb->query( "DELETE FROM {$actions} WHERE hook IN {$hooks}" );
-	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE hook IN ( %s, %s, %s )', $actions, $hooks[0], $hooks[1], $hooks[2] ) );
+	// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 }
 
 /**
