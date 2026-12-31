@@ -98,40 +98,52 @@ final class SEOFramework extends AbstractIntegration {
 	/**
 	 * Registers TSF's filters.
 	 *
+	 * TSF asks for custom images first and only then for generated ones, and a card is
+	 * a generated image. Manual choices therefore win inside TSF itself as well as in
+	 * our own priority rule.
+	 *
 	 * @since 0.1.0
 	 *
 	 * @return void
 	 */
 	public function hook(): void {
-		add_filter( 'the_seo_framework_og_image_args', array( $this, 'filter_args' ), 20, 1 );
+		add_filter( 'the_seo_framework_generated_image_details', array( $this, 'filter_details' ), 20, 4 );
 	}
 
 	/**
-	 * Replaces the image argument array.
+	 * Replaces the generated image list.
 	 *
-	 * @since 0.1.0
+	 * @since 1.0.0
 	 *
-	 * @param mixed $args Incoming arguments.
+	 * @param mixed  $details Image detail arrays.
+	 * @param mixed  $args    Query arguments; null for the page being viewed.
+	 * @param bool   $single  Whether one image was asked for.
+	 * @param string $context Caller context.
 	 *
-	 * @return mixed Filtered arguments.
+	 * @return mixed Our card, or the incoming value.
 	 */
-	public function filter_args( $args ) {
-		if ( ! is_array( $args ) ) {
-			return $args;
+	public function filter_details( $details, $args = null, $single = false, $context = 'social' ) {
+		// With arguments this is about some other object than the one being viewed.
+		if ( ! is_array( $details ) || null !== $args || 'social' !== $context ) {
+			return $details;
 		}
 
-		$card = $this->card_for_current();
+		$card = $this->card_for_current( array() !== $details );
 
 		if ( null === $card ) {
-			return $args;
+			return $details;
 		}
 
-		$args['image'] = $card->url;
-
-		// TSF derives dimensions from an attachment ID; ours is a plain file, so the
-		// ID is cleared to stop it looking one up and finding nothing.
-		$args['id'] = 0;
-
-		return $args;
+		return array(
+			array(
+				'url'      => $card->url,
+				'id'       => 0,
+				'width'    => $card->width,
+				'height'   => $card->height,
+				'alt'      => $card->alt,
+				'caption'  => '',
+				'filesize' => 0,
+			),
+		);
 	}
 }

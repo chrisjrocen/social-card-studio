@@ -11,8 +11,6 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio\Delivery;
 
-use ChrxDigital\SocialCardStudio\Card\CardRepository;
-use ChrxDigital\SocialCardStudio\Settings\Settings;
 use ChrxDigital\SocialCardStudio\Support\Str;
 use WP_Post;
 
@@ -30,20 +28,14 @@ final class MetaTags {
 	 *
 	 * @since 0.1.0
 	 *
-	 * @param ImageResolver  $resolver   Fallback chain.
-	 * @param SeoDetector    $seo        SEO plugin detection.
-	 * @param Priority       $priority   Priority modes.
-	 * @param CardRepository $repository Card meta storage.
-	 * @param Settings       $settings   Plugin settings.
-	 * @param Endpoint       $endpoint   Lazy endpoint, for ungenerated posts.
+	 * @param ImageResolver $resolver Fallback chain.
+	 * @param SeoDetector   $seo      SEO plugin detection.
+	 * @param LazyOffer     $lazy     Endpoint offer, for ungenerated posts.
 	 */
 	public function __construct(
 		private readonly ImageResolver $resolver,
 		private readonly SeoDetector $seo,
-		private readonly Priority $priority,
-		private readonly CardRepository $repository,
-		private readonly Settings $settings,
-		private readonly Endpoint $endpoint
+		private readonly LazyOffer $lazy
 	) {}
 
 	/**
@@ -185,45 +177,7 @@ final class MetaTags {
 			return $resolved;
 		}
 
-		if ( $this->should_offer_endpoint( $post_id ) ) {
-			return new ResolvedImage(
-				$this->endpoint->url_for( $post_id ),
-				1200,
-				630,
-				'image/jpeg',
-				'',
-				ResolvedImage::STEP_ENDPOINT
-			);
-		}
-
-		return $resolved;
-	}
-
-	/**
-	 * Whether the lazy endpoint should be advertised for this post.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param int $post_id Post being rendered.
-	 *
-	 * @return bool True when the endpoint URL should be emitted.
-	 */
-	private function should_offer_endpoint( int $post_id ): bool {
-		if ( $post_id <= 0 || ! (bool) $this->settings->get( 'triggers.lazy', true ) ) {
-			return false;
-		}
-
-		if ( $this->repository->is_disabled( $post_id ) || null !== $this->repository->get( $post_id ) ) {
-			return false;
-		}
-
-		if ( ! $this->priority->should_supply( $post_id, false ) ) {
-			return false;
-		}
-
-		$types = (array) $this->settings->get( 'enabled_post_types', array() );
-
-		return in_array( (string) get_post_type( $post_id ), $types, true );
+		return $this->lazy->for_post( $post_id ) ?? $resolved;
 	}
 
 	/**

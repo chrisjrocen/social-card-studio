@@ -25,6 +25,7 @@ use ChrxDigital\SocialCardStudio\Card\RenderProfile;
 use ChrxDigital\SocialCardStudio\Card\TokenResolver;
 use ChrxDigital\SocialCardStudio\Delivery\Endpoint;
 use ChrxDigital\SocialCardStudio\Delivery\ImageResolver;
+use ChrxDigital\SocialCardStudio\Delivery\LazyOffer;
 use ChrxDigital\SocialCardStudio\Delivery\MetaTags;
 use ChrxDigital\SocialCardStudio\Delivery\Priority;
 use ChrxDigital\SocialCardStudio\Delivery\SeoDetector;
@@ -354,7 +355,18 @@ final class Plugin {
 			SeoDetector::class,
 			static fn ( Container $c ): SeoDetector => new SeoDetector(
 				$c->get( ImageResolver::class ),
-				$c->get( Priority::class )
+				$c->get( Priority::class ),
+				$c->get( LazyOffer::class )
+			)
+		);
+
+		$this->container->set(
+			LazyOffer::class,
+			static fn ( Container $c ): LazyOffer => new LazyOffer(
+				$c->get( CardRepository::class ),
+				$c->get( Priority::class ),
+				$c->get( Settings::class ),
+				$c->get( Endpoint::class )
 			)
 		);
 
@@ -389,10 +401,7 @@ final class Plugin {
 			static fn ( Container $c ): MetaTags => new MetaTags(
 				$c->get( ImageResolver::class ),
 				$c->get( SeoDetector::class ),
-				$c->get( Priority::class ),
-				$c->get( CardRepository::class ),
-				$c->get( Settings::class ),
-				$c->get( Endpoint::class )
+				$c->get( LazyOffer::class )
 			)
 		);
 

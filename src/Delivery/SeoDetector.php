@@ -58,11 +58,13 @@ final class SeoDetector {
 	 * @since 0.1.0
 	 *
 	 * @param ImageResolver $resolver Fallback chain.
-	 * @param Priority      $priority Priority modes.
+	 * @param Priority      $priority Priority rule.
+	 * @param LazyOffer     $lazy     Endpoint offer, for ungenerated posts.
 	 */
 	public function __construct(
 		private readonly ImageResolver $resolver,
-		private readonly Priority $priority
+		private readonly Priority $priority,
+		private readonly LazyOffer $lazy
 	) {}
 
 	/**
@@ -78,12 +80,12 @@ final class SeoDetector {
 		}
 
 		$this->integrations = array(
-			new Yoast( $this->resolver, $this->priority ),
-			new RankMath( $this->resolver, $this->priority ),
-			new SEOPress( $this->resolver, $this->priority ),
-			new AIOSEO( $this->resolver, $this->priority ),
-			new SEOFramework( $this->resolver, $this->priority ),
-			new SlimSEO( $this->resolver, $this->priority ),
+			new Yoast( $this->resolver, $this->priority, $this->lazy ),
+			new RankMath( $this->resolver, $this->priority, $this->lazy ),
+			new SEOPress( $this->resolver, $this->priority, $this->lazy ),
+			new AIOSEO( $this->resolver, $this->priority, $this->lazy ),
+			new SEOFramework( $this->resolver, $this->priority, $this->lazy ),
+			new SlimSEO( $this->resolver, $this->priority, $this->lazy ),
 		);
 
 		return $this->integrations;

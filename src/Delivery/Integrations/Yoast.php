@@ -116,11 +116,65 @@ final class Yoast extends AbstractIntegration {
 	 * @return void
 	 */
 	public function hook(): void {
+		add_filter( 'wpseo_add_opengraph_additional_images', array( $this, 'add_missing_image' ), 20, 1 );
 		add_filter( 'wpseo_opengraph_image', array( $this, 'filter_image' ), 20, 1 );
 		add_filter( 'wpseo_twitter_image', array( $this, 'filter_image' ), 20, 1 );
 		add_filter( 'wpseo_opengraph_image_size', array( $this, 'filter_size' ), 20, 1 );
 		add_filter( 'wpseo_opengraph_image_width', array( $this, 'filter_width' ), 20, 1 );
 		add_filter( 'wpseo_opengraph_image_height', array( $this, 'filter_height' ), 20, 1 );
+	}
+
+	/**
+	 * Gives Yoast an image when it has none of its own.
+	 *
+	 * Yoast only runs wpseo_opengraph_image over images it already found, so a post
+	 * with no featured image would never reach filter_image() and never get a card.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed $images Yoast's image container.
+	 *
+	 * @return mixed The same container.
+	 */
+	public function add_missing_image( $images ) {
+		if ( ! is_object( $images ) || ! method_exists( $images, 'has_images' ) || ! method_exists( $images, 'add_image' ) ) {
+			return $images;
+		}
+
+		if ( $images->has_images() ) {
+			return $images;
+		}
+
+		// Yoast applies its own homepage and default images after this point.
+		$card = $this->card_for_current( $this->has_site_image() );
+
+		if ( null !== $card ) {
+			$images->add_image(
+				array(
+					'url'    => $card->url,
+					'width'  => $card->width,
+					'height' => $card->height,
+					'type'   => $card->mime,
+					'alt'    => $card->alt,
+				)
+			);
+		}
+
+		return $images;
+	}
+
+	/**
+	 * Whether Yoast has a sitewide image a human configured.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool True when one is set.
+	 */
+	private function has_site_image(): bool {
+		$titles = (array) get_option( 'wpseo_titles', array() );
+		$social = (array) get_option( 'wpseo_social', array() );
+
+		return ! empty( $titles['open_graph_frontpage_image'] ) || ! empty( $social['og_default_image'] );
 	}
 
 	/**
@@ -133,7 +187,7 @@ final class Yoast extends AbstractIntegration {
 	 * @return mixed Our card URL, or the incoming value.
 	 */
 	public function filter_image( $image ) {
-		$card = $this->card_for_current();
+		$card = $this->card_for_current( ! empty( $image ) );
 
 		return null === $card ? $image : $card->url;
 	}

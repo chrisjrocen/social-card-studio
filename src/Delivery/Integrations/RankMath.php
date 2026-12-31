@@ -125,7 +125,7 @@ final class RankMath extends AbstractIntegration {
 	 * @return mixed Our card URL, or the incoming value.
 	 */
 	public function filter_image( $image ) {
-		$card = $this->card_for_current();
+		$card = $this->card_for_current( ! empty( $image ) );
 
 		return null === $card ? $image : $card->url;
 	}
