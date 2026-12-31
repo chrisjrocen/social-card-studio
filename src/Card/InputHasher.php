@@ -67,6 +67,8 @@ final class InputHasher {
 			$context = array_merge( $this->profile->context( $post->ID ), $context );
 		}
 
+		$context['locale'] = $context['locale'] ?? Language::for_post( $post->ID );
+
 		$overrides = get_post_meta( $post->ID, CardRepository::META_OVERRIDES, true );
 		$overrides = is_array( $overrides ) ? $overrides : array();
 
@@ -80,6 +82,7 @@ final class InputHasher {
 						(string) ( $overrides['headline'] ?? get_the_title( $post ) )
 					),
 					'normalized_subhead'      => Str::normalize( (string) ( $overrides['subhead'] ?? '' ) ),
+					'alt'                     => Str::normalize( (string) ( $overrides['alt'] ?? '' ) ),
 					'primary_term_id'         => $this->primary_term_id( $post ),
 					'author_id'               => (int) $post->post_author,
 					'featured_image_id'       => $thumbnail,
@@ -149,6 +152,9 @@ final class InputHasher {
 			'font_fingerprint'     => (string) ( $context['font_fingerprint'] ?? ( $this->fonts?->fingerprint() ?? '' ) ),
 			'engine_id'            => (string) ( $context['engine_id'] ?? '' ),
 			'locale'               => (string) ( $context['locale'] ?? get_locale() ),
+			// Both are drawn on most presets, so a rename or a new logo dates the card.
+			'site_name'            => (string) ( $context['site_name'] ?? get_bloginfo( 'name' ) ),
+			'site_logo'            => (int) ( $context['site_logo'] ?? TokenResolver::site_logo_id() ),
 			'size_slug'            => (string) ( $context['size_slug'] ?? 'og' ),
 		);
 	}

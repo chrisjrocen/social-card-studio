@@ -83,6 +83,10 @@ final class CardStore {
 			return null;
 		}
 
+		// A redraw with unchanged inputs lands on the same path. If that path was ever
+		// retired, the daily purge would delete a card that is live again.
+		$this->unretire( $relative );
+
 		$record = CardRecord::from_array(
 			array(
 				'input_hash'   => $input_hash,
@@ -159,6 +163,27 @@ final class CardStore {
 	}
 
 	/**
+	 * Takes a path back out of the retire index.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $relative Path relative to the card directory.
+	 *
+	 * @return void
+	 */
+	private function unretire( string $relative ): void {
+		$index = $this->retired();
+		$keep  = array_filter(
+			$index,
+			static fn ( array $entry ): bool => ( $entry['file'] ?? '' ) !== $relative
+		);
+
+		if ( count( $keep ) !== count( $index ) ) {
+			update_option( self::RETIRED_OPTION, array_values( $keep ), false );
+		}
+	}
+
+	/**
 	 * Deletes retired files whose grace window has passed.
 	 *
 	 * @since 0.1.0
@@ -200,6 +225,16 @@ final class CardStore {
 				wp_delete_file( $absolute );
 				++$deleted;
 			}
+
+			/**
+			 * Fires after a superseded card file is purged.
+			 *
+			 * @since 1.0.0
+			 *
+			 * @param string $absolute Path the file had.
+			 * @param int    $post_id  Post the card belonged to, 0 for the site card.
+			 */
+			do_action( 'scstudio_card_purged', $absolute, (int) ( $entry['post'] ?? 0 ) );
 		}
 
 		update_option( self::RETIRED_OPTION, array_values( $keep ), false );

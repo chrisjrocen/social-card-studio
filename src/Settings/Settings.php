@@ -216,7 +216,7 @@ final class Settings {
 	 * in-request cache, and discarded afterwards whether or not the callback throws.
 	 * Nothing is written to the database.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @template T
 	 *

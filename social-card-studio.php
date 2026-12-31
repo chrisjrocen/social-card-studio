@@ -209,5 +209,9 @@ register_deactivation_hook(
 		if ( false !== $timestamp ) {
 			wp_unschedule_event( $timestamp, 'scstudio_daily_cleanup' );
 		}
+
+		// The card URL rule goes with the plugin; the list is rebuilt on the next request.
+		delete_option( 'scstudio_rewrite_version' );
+		delete_option( 'rewrite_rules' );
 	}
 );

@@ -166,7 +166,9 @@ final class Scheduler {
 	 */
 	public function cancel_backfill(): void {
 		if ( $this->is_available() && function_exists( 'as_unschedule_all_actions' ) ) {
-			as_unschedule_all_actions( self::HOOK_BACKFILL, array(), self::GROUP );
+			// By hook alone. Adding the group makes Action Scheduler match the empty
+			// argument list too, and every backfill action has arguments.
+			as_unschedule_all_actions( self::HOOK_BACKFILL );
 
 			return;
 		}
@@ -184,7 +186,7 @@ final class Scheduler {
 	public function cancel_all(): void {
 		if ( $this->is_available() && function_exists( 'as_unschedule_all_actions' ) ) {
 			foreach ( array( self::HOOK_GENERATE, self::HOOK_BACKFILL, self::HOOK_HOME ) as $hook ) {
-				as_unschedule_all_actions( $hook, array(), self::GROUP );
+				as_unschedule_all_actions( $hook );
 			}
 
 			return;
@@ -250,6 +252,7 @@ final class Scheduler {
 	 * @return void
 	 */
 	private function clear_cron( string $hook ): void {
-		wp_clear_scheduled_hook( $hook );
+		// wp_clear_scheduled_hook() only clears events with matching arguments.
+		wp_unschedule_hook( $hook );
 	}
 }

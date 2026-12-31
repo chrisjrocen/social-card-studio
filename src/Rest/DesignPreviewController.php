@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  * nothing is written. A post's own editor-chosen template is ignored on purpose:
  * this screen shows the design being edited, not the exception to it.
  *
- * @since 0.2.0
+ * @since 1.0.0
  */
 final class DesignPreviewController {
 
@@ -38,7 +38,7 @@ final class DesignPreviewController {
 	/**
 	 * Constructor.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param EditorController $editor   Shared preview renderer.
 	 * @param TokenResolver    $tokens   Token substitution.
@@ -55,7 +55,7 @@ final class DesignPreviewController {
 	/**
 	 * Registers the route.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -66,7 +66,7 @@ final class DesignPreviewController {
 	/**
 	 * Declares the route.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -104,7 +104,7 @@ final class DesignPreviewController {
 	/**
 	 * Renders the preview.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request The request.
 	 *
@@ -159,7 +159,7 @@ final class DesignPreviewController {
 	 * Only parameters actually sent are applied, so a thumbnail request that leaves
 	 * something out falls back to the saved value rather than the default.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param WP_REST_Request $request The request.
 	 *
@@ -213,7 +213,7 @@ final class DesignPreviewController {
 	/**
 	 * Site-level tokens with the site card headline applied, as ensure_home() does.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Token map.
 	 */
@@ -232,7 +232,7 @@ final class DesignPreviewController {
 	/**
 	 * Stand-in post tokens for a site with nothing published yet.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Token map.
 	 */

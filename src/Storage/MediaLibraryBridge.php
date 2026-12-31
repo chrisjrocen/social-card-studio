@@ -63,6 +63,9 @@ final class MediaLibraryBridge {
 		add_filter( 'ajax_query_attachments_args', array( $this, 'hide_from_grid' ) );
 		add_action( 'pre_get_posts', array( $this, 'hide_from_queries' ) );
 		add_filter( 'wp_sitemaps_posts_query_args', array( $this, 'exclude_from_sitemap' ), 10, 2 );
+		add_filter( 'wpseo_sitemap_entry', array( $this, 'exclude_sitemap_entry' ), 10, 3 );
+		add_filter( 'rank_math/sitemap/entry', array( $this, 'exclude_sitemap_entry' ), 10, 3 );
+		add_action( 'scstudio_card_purged', array( $this, 'on_card_purged' ), 10, 1 );
 	}
 
 	/**
@@ -95,6 +98,14 @@ final class MediaLibraryBridge {
 
 		if ( '' === $path || ! is_readable( $path ) ) {
 			return 0;
+		}
+
+		$existing = $this->attachment_for( $path );
+
+		if ( $existing > 0 ) {
+			update_post_meta( $existing, '_wp_attachment_image_alt', $record->alt() );
+
+			return $existing;
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/image.php';
@@ -145,6 +156,76 @@ final class MediaLibraryBridge {
 
 		// false: the file is the plugin's, and CardStore decides its lifetime.
 		wp_delete_attachment( $attachment_id, false );
+	}
+
+	/**
+	 * Finds the card attachment registered for a file.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $absolute Absolute path of the card.
+	 *
+	 * @return int Attachment ID, or 0.
+	 */
+	private function attachment_for( string $absolute ): int {
+		$found = get_posts(
+			array(
+				'post_type'        => 'attachment',
+				'post_status'      => 'any',
+				'posts_per_page'   => 1,
+				'fields'           => 'ids',
+				'no_found_rows'    => true,
+				'suppress_filters' => true,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Only runs in a background render, and only in media library mode.
+				'meta_query'       => array(
+					array(
+						'key'   => '_wp_attached_file',
+						'value' => _wp_relative_upload_path( $absolute ),
+					),
+					array(
+						'key'     => self::MARKER,
+						'compare' => 'EXISTS',
+					),
+				),
+			)
+		);
+
+		return array() === $found ? 0 : (int) $found[0];
+	}
+
+	/**
+	 * Removes the attachment of a card file that has just been purged.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string $absolute Path the file had.
+	 *
+	 * @return void
+	 */
+	public function on_card_purged( string $absolute ): void {
+		// Not gated on is_enabled(): attachments outlive the setting being switched off.
+		$this->detach( $this->attachment_for( $absolute ) );
+	}
+
+	/**
+	 * Keeps card attachments out of the Yoast and Rank Math sitemaps.
+	 *
+	 * Both plugins skip an entry whose filter returns something empty.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param mixed  $url    Sitemap entry.
+	 * @param string $type   Entry type.
+	 * @param mixed  $entity Object the entry describes.
+	 *
+	 * @return mixed The entry, or false for a card attachment.
+	 */
+	public function exclude_sitemap_entry( $url, $type = '', $entity = null ) {
+		if ( 'post' !== $type || ! is_object( $entity ) || 'attachment' !== ( $entity->post_type ?? '' ) ) {
+			return $url;
+		}
+
+		return $this->is_card_attachment( (int) ( $entity->ID ?? 0 ) ) ? false : $url;
 	}
 
 	/**

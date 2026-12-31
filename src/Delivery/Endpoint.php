@@ -35,6 +35,14 @@ final class Endpoint {
 
 	public const NAMESPACE = 'scstudio/v1';
 	public const REWRITE   = 'social-card';
+
+	/**
+	 * The rewrite rule, and the option recording that it has been written.
+	 */
+	public const REWRITE_REGEX    = '^' . self::REWRITE . '/(\d+)-([a-f0-9]{8})\.jpg$';
+	public const REWRITE_OPTION   = 'scstudio_rewrite_version';
+	private const REWRITE_VERSION = 1;
+
 	public const QUERY_VAR = 'scstudio_card';
 
 	/**
@@ -49,9 +57,11 @@ final class Endpoint {
 	public const RENDER_BUDGET = 5;
 
 	/**
-	 * A year, since the URL is content-addressed.
+	 * A day. The card file is content-addressed, but this redirect to it is not: after a
+	 * redesign the same endpoint URL points somewhere else, and a copy cached for longer
+	 * than the grace window would send visitors to a file that has been purged.
 	 */
-	private const CACHE_MAX_AGE = 31536000;
+	private const CACHE_MAX_AGE = DAY_IN_SECONDS;
 
 	/**
 	 * Constructor.
@@ -83,7 +93,9 @@ final class Endpoint {
 		add_action( 'rest_api_init', array( $this, 'register_route' ) );
 		add_action( 'init', array( $this, 'register_rewrite' ) );
 		add_filter( 'query_vars', array( $this, 'register_query_var' ) );
-		add_action( 'template_redirect', array( $this, 'maybe_serve' ) );
+		add_action( 'init', array( $this, 'maybe_flush_rewrite' ), 99 );
+		// Before core's redirect_canonical(), which would otherwise judge this URL first.
+		add_action( 'template_redirect', array( $this, 'maybe_serve' ), 0 );
 	}
 
 	/**
@@ -122,10 +134,48 @@ final class Endpoint {
 	 */
 	public function register_rewrite(): void {
 		add_rewrite_rule(
-			'^' . self::REWRITE . '/(\d+)-([a-f0-9]{8})\.jpg$',
+			self::REWRITE_REGEX,
 			'index.php?' . self::QUERY_VAR . '=$matches[1]&scstudio_v=$matches[2]',
 			'top'
 		);
+	}
+
+	/**
+	 * Writes the rewrite rule into WordPress's stored rules, once.
+	 *
+	 * Calling add_rewrite_rule() only declares a rule. WordPress matches against a saved list
+	 * that is rebuilt when permalinks are flushed, and until then every card URL 404s.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return void
+	 */
+	public function maybe_flush_rewrite(): void {
+		if ( self::REWRITE_VERSION === (int) get_option( self::REWRITE_OPTION, 0 ) ) {
+			return;
+		}
+
+		update_option( self::REWRITE_OPTION, self::REWRITE_VERSION, true );
+		flush_rewrite_rules( false );
+	}
+
+	/**
+	 * Whether the pretty card URL will actually be matched.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return bool False when the query-string form has to be used.
+	 */
+	public function has_pretty_route(): bool {
+		if ( '' === (string) get_option( 'permalink_structure' ) ) {
+			return false;
+		}
+
+		$rules = get_option( 'rewrite_rules' );
+
+		// An empty value means WordPress rebuilds the list on the next request, and our
+		// rule is declared by then.
+		return ! is_array( $rules ) || array() === $rules || isset( $rules[ self::REWRITE_REGEX ] );
 	}
 
 	/**
@@ -191,7 +241,7 @@ final class Endpoint {
 		$post    = get_post( $post_id );
 		$version = Hash::of( $post instanceof WP_Post ? $post->post_modified_gmt : (string) $post_id, 8 );
 
-		if ( '' !== (string) get_option( 'permalink_structure' ) ) {
+		if ( $this->has_pretty_route() ) {
 			return home_url( sprintf( '/%s/%d-%s.jpg', self::REWRITE, $post_id, $version ) );
 		}
 
@@ -362,13 +412,13 @@ final class Endpoint {
 	 * @since 0.1.0
 	 *
 	 * @param string $url       Target URL.
-	 * @param bool   $immutable Whether the target is content-addressed.
+	 * @param bool   $permanent Whether the target is content-addressed.
 	 *
 	 * @return void
 	 */
-	private function redirect( string $url, bool $immutable = true ): void {
-		if ( $immutable ) {
-			header( 'Cache-Control: public, max-age=' . self::CACHE_MAX_AGE . ', immutable' );
+	private function redirect( string $url, bool $permanent = true ): void {
+		if ( $permanent ) {
+			header( 'Cache-Control: public, max-age=' . self::CACHE_MAX_AGE );
 		} else {
 			// A fallback may change as soon as the card is generated.
 			header( 'Cache-Control: public, max-age=300' );

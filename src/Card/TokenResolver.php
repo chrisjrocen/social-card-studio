@@ -331,13 +331,22 @@ final class TokenResolver {
 	 * @return string Attachment ID as a string, or empty.
 	 */
 	private function site_logo(): string {
-		$logo = (int) get_theme_mod( 'custom_logo' );
-
-		if ( $logo <= 0 ) {
-			$logo = (int) get_option( 'site_icon' );
-		}
+		$logo = self::site_logo_id();
 
 		return $logo > 0 ? (string) $logo : '';
+	}
+
+	/**
+	 * The attachment drawn as the site logo: the theme's logo, or the site icon.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @return int Attachment ID, or 0.
+	 */
+	public static function site_logo_id(): int {
+		$logo = (int) get_theme_mod( 'custom_logo' );
+
+		return $logo > 0 ? $logo : (int) get_option( 'site_icon' );
 	}
 
 	/**

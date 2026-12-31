@@ -219,6 +219,10 @@ final class Backfill {
 			return;
 		}
 
+		// "Every matching post" promises to redraw cards that are already current.
+		$force     = self::SCOPE_ALL === ( $run['filters']['scope'] ?? '' );
+		$processed = 0;
+
 		foreach ( $batch as $post_id ) {
 			// A batch that starts to run out of memory stops cleanly and reschedules;
 			// dying mid-batch would lose the progress for the whole run.
@@ -227,7 +231,9 @@ final class Backfill {
 				break;
 			}
 
-			$result = $this->generator->ensure( (int) $post_id );
+			$result = $this->generator->ensure( (int) $post_id, $force );
+
+			++$processed;
 
 			++$run['done'];
 
@@ -244,7 +250,25 @@ final class Backfill {
 			}
 		}
 
-		$run['offset'] = $offset + count( $batch );
+		// Only what was actually processed: a batch cut short by memory must come back
+		// to the posts it never reached.
+		$run['offset'] = $offset + $processed;
+
+		if ( 0 === $processed ) {
+			// Not even one card fits, so another batch would stop at the same place. The
+			// run is parked where Resume can pick it up instead of retrying forever.
+			$run['cancelled'] = true;
+			$run['finished']  = time();
+
+			update_option( self::RUN_OPTION, $run, false );
+			$this->log->record(
+				Log::TYPE_BACKFILL,
+				Log::STATUS_ERROR,
+				array( 'message' => sprintf( 'Backfill paused after %d of %d posts: not enough memory to draw a card.', $offset, (int) $run['total'] ) )
+			);
+
+			return;
+		}
 
 		update_option( self::RUN_OPTION, $run, false );
 

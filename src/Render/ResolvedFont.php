@@ -30,6 +30,7 @@ final class ResolvedFont {
 
 	public const ROLES = array( self::ROLE_HEADING, self::ROLE_BODY, self::ROLE_MONO );
 
+	public const STEP_FILTER   = 'filter';
 	public const STEP_SETTING  = 'setting';
 	public const STEP_THEME    = 'theme';
 	public const STEP_BUNDLED  = 'bundled';

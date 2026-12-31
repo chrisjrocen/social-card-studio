@@ -141,9 +141,10 @@ final class ClassicMetabox {
 		echo '</select></p>';
 
 		printf(
-			'<p><label for="scstudio_alt">%s</label><textarea id="scstudio_alt" name="scstudio_alt" rows="2" class="widefat">%s</textarea></p>',
+			'<p><label for="scstudio_alt">%s</label><textarea id="scstudio_alt" name="scstudio_alt" rows="2" class="widefat" placeholder="%s">%s</textarea></p>',
 			esc_html__( 'Alt text', 'social-card-studio' ),
-			esc_textarea( (string) ( $overrides['alt'] ?? ( null !== $record ? $record->alt() : '' ) ) )
+			esc_attr( null !== $record ? $record->alt() : '' ),
+			esc_textarea( (string) ( $overrides['alt'] ?? '' ) )
 		);
 
 		printf(

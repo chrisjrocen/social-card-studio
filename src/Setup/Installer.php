@@ -111,7 +111,7 @@ final class Installer {
 	 * Settings::all() already ignores them on read; this keeps the stored option
 	 * matching the schema so nothing downstream sees the stale keys.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */

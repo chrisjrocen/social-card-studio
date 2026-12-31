@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  * It owns the top-level menu, so the plugin opens on the thing most admins came to
  * change rather than on a server report.
  *
- * @since 0.2.0
+ * @since 1.0.0
  */
 final class DesignPage {
 
@@ -61,7 +61,7 @@ final class DesignPage {
 	/**
 	 * Constructor.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param Settings         $settings  Plugin settings.
 	 * @param TemplateRegistry $templates Preset templates.
@@ -82,7 +82,7 @@ final class DesignPage {
 	/**
 	 * Registers the screen, its save action and its assets.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -95,7 +95,7 @@ final class DesignPage {
 	/**
 	 * Adds the top-level menu and its first submenu entry.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -124,7 +124,7 @@ final class DesignPage {
 	/**
 	 * Enqueues the preview script on this screen only.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $hook_suffix Current admin page.
 	 *
@@ -153,7 +153,7 @@ final class DesignPage {
 	/**
 	 * Saves the form.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -228,7 +228,7 @@ final class DesignPage {
 	/**
 	 * Renders the screen.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -261,7 +261,7 @@ final class DesignPage {
 	/**
 	 * Renders whichever notice the last save produced.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -313,7 +313,7 @@ final class DesignPage {
 	/**
 	 * Renders "N cards are now out of date" with a one-click regenerate.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -359,7 +359,7 @@ final class DesignPage {
 	/**
 	 * Warns when no renderer is available, since every preview would fail.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -379,7 +379,7 @@ final class DesignPage {
 	/**
 	 * Renders the "Preview with" post picker.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -406,7 +406,7 @@ final class DesignPage {
 	/**
 	 * Renders the post card section: preview, gallery and per-type overrides.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -450,7 +450,7 @@ final class DesignPage {
 	/**
 	 * Renders the per-post-type override table.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -491,7 +491,7 @@ final class DesignPage {
 	/**
 	 * Renders the site card section.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -530,7 +530,7 @@ final class DesignPage {
 	/**
 	 * Renders accent, alt text and quality.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return void
 	 */
@@ -567,7 +567,7 @@ final class DesignPage {
 	/**
 	 * Renders an empty preview frame the script fills in.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $card Either 'post' or 'site'.
 	 *
@@ -584,7 +584,7 @@ final class DesignPage {
 	/**
 	 * Reads one posted template, keeping the stored one when the post is invalid.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string $field    Form field name.
 	 * @param string $fallback Value to keep.
@@ -604,7 +604,7 @@ final class DesignPage {
 	 * Only enabled types and known templates are kept, and "use the default" is
 	 * stored as absence, so disabling a post type drops its override on the next save.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Template identifiers keyed by post type.
 	 */
@@ -629,7 +629,7 @@ final class DesignPage {
 	/**
 	 * Presets in gallery order, labelled.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Labels keyed by template identifier.
 	 */
@@ -646,7 +646,7 @@ final class DesignPage {
 	/**
 	 * Enabled post types that still exist, keyed by name.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, string> Plural labels keyed by post type name.
 	 */
@@ -667,7 +667,7 @@ final class DesignPage {
 	/**
 	 * Recent published posts to preview with.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<int, array{id: int, title: string, type: string, typeLabel: string, ownTemplate: string}> Posts, newest first.
 	 */
@@ -722,7 +722,7 @@ final class DesignPage {
 	/**
 	 * Data the preview script needs.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @return array<string, mixed> Localised data.
 	 */

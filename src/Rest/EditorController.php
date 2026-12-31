@@ -198,7 +198,7 @@ final class EditorController {
 	 * Shared by the editor panel and the Design screen so both report the same
 	 * image, size and alt text for the same inputs.
 	 *
-	 * @since 0.2.0
+	 * @since 1.0.0
 	 *
 	 * @param string                $template Template identifier; falls back when unknown.
 	 * @param array<string, string> $tokens   Resolved tokens.
@@ -216,7 +216,7 @@ final class EditorController {
 
 		try {
 			$result = $this->factory->create()->render(
-				$document,
+				$this->profile->document( $document, $post_id ),
 				new RenderContext(
 					$tokens,
 					$this->fonts,

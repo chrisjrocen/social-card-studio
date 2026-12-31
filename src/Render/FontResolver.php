@@ -109,7 +109,7 @@ final class FontResolver {
 
 		$skipped = array();
 
-		foreach ( array( 'from_setting', 'from_theme' ) as $step ) {
+		foreach ( array( 'from_filter', 'from_setting', 'from_theme' ) as $step ) {
 			$font = $this->{$step}( $role, $weight, $skipped );
 
 			if ( $font instanceof ResolvedFont ) {
@@ -281,6 +281,46 @@ final class FontResolver {
 	 */
 	public function flush(): void {
 		$this->cache = array();
+	}
+
+	/**
+	 * Step 0: files supplied by other code.
+	 *
+	 * @since 1.0.0
+	 *
+	 * @param string   $role    Font role.
+	 * @param int      $weight  Requested weight.
+	 * @param string[] $skipped Collected skip reasons, by reference.
+	 *
+	 * @return ResolvedFont|null Resolved font, or null to continue the chain.
+	 */
+	private function from_filter( string $role, int $weight, array &$skipped ): ?ResolvedFont {
+		/**
+		 * Filters the font files to try before the plugin's own chain.
+		 *
+		 * The first readable TTF, OTF or TTC file wins. An unusable path is skipped and
+		 * shows up on the Diagnostics screen.
+		 *
+		 * @since 1.0.0
+		 *
+		 * @param string[] $paths  Absolute font file paths, best first.
+		 * @param string   $role   Font role: heading, body or mono.
+		 * @param int      $weight Requested weight, 100 to 900.
+		 */
+		$paths = apply_filters( 'scstudio_font_paths', array(), $role, $weight );
+
+		foreach ( is_array( $paths ) ? $paths : array() as $path ) {
+			$path = is_string( $path ) ? $path : '';
+
+			// No stream wrappers: this is a path on disk, never something to fetch.
+			if ( '' !== $path && ! str_contains( $path, '://' ) && is_readable( $path ) && $this->is_rasterisable( $path ) ) {
+				return new ResolvedFont( $role, pathinfo( $path, PATHINFO_FILENAME ), $path, $weight, ResolvedFont::STEP_FILTER );
+			}
+
+			$skipped[] = sprintf( 'filter: "%s" is not a readable TTF, OTF or TTC file', basename( $path ) );
+		}
+
+		return null;
 	}
 
 	/**
