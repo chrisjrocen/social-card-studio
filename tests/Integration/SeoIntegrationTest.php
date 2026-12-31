@@ -200,13 +200,13 @@ final class SeoIntegrationTest extends IntegrationTestCase {
 				return $this->render_yoast( $found );
 
 			case 'rank-math':
+				$url   = (string) apply_filters( 'rank_math/opengraph/facebook/image', $found );
+				$image = (array) apply_filters( 'rank_math/opengraph/facebook/image_array', array( 'url' => $url ) );
+
 				return array(
-					'image'   => (string) apply_filters( 'rank_math/opengraph/facebook/image', $found ),
+					'image'   => (string) $image['url'],
 					'twitter' => (string) apply_filters( 'rank_math/opengraph/twitter/image', $found ),
-					'size'    => array(
-						(int) apply_filters( 'rank_math/opengraph/facebook/og_image_width', 0 ),
-						(int) apply_filters( 'rank_math/opengraph/facebook/og_image_height', 0 ),
-					),
+					'size'    => array( (int) ( $image['width'] ?? 0 ), (int) ( $image['height'] ?? 0 ) ),
 				);
 
 			case 'seopress':

@@ -48,7 +48,7 @@
 	"scripts": {
 		"lint": "phpcs",
 		"lint:fix": "phpcbf",
-		"analyse": "phpstan analyse --memory-limit=1G",
+		"analyse": "phpstan analyse --memory-limit=2G",
 		"test": "phpunit",
 		"test:integration": "phpunit -c phpunit-integration.xml.dist",
 		"check": [

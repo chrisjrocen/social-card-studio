@@ -17,7 +17,12 @@ use ChrxDigital\SocialCardStudio\Storage\CardDirectory;
  * the plugin is left as installed, when some print no social tags. The card must then
  * reach the page through our own.
  *
+ * Each test gets its own process, as each page view does: these plugins load files and
+ * keep objects once per request.
+ *
  * @group seo-plugin
+ * @runTestsInSeparateProcesses
+ * @preserveGlobalState disabled
  */
 final class SeoPluginTest extends IntegrationTestCase {
 

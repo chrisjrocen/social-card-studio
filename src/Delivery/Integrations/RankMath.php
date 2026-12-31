@@ -11,6 +11,8 @@ declare( strict_types=1 );
 
 namespace ChrxDigital\SocialCardStudio\Delivery\Integrations;
 
+use ChrxDigital\SocialCardStudio\Delivery\ResolvedImage;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -24,6 +26,13 @@ final class RankMath extends AbstractIntegration {
 	private const META_ID          = 'rank_math_facebook_image_id';
 	private const TWITTER_META_URL = 'rank_math_twitter_image';
 	private const TWITTER_META_ID  = 'rank_math_twitter_image_id';
+
+	/**
+	 * The card last handed to Rank Math.
+	 *
+	 * @var ResolvedImage|null
+	 */
+	private ?ResolvedImage $supplied = null;
 
 	/**
 	 * Identifier.
@@ -120,8 +129,7 @@ final class RankMath extends AbstractIntegration {
 	public function hook(): void {
 		add_filter( 'rank_math/opengraph/facebook/image', array( $this, 'filter_image' ), 20, 1 );
 		add_filter( 'rank_math/opengraph/twitter/image', array( $this, 'filter_image' ), 20, 1 );
-		add_filter( 'rank_math/opengraph/facebook/og_image_width', array( $this, 'filter_width' ), 20, 1 );
-		add_filter( 'rank_math/opengraph/facebook/og_image_height', array( $this, 'filter_height' ), 20, 1 );
+		add_filter( 'rank_math/opengraph/facebook/image_array', array( $this, 'filter_image_array' ), 20, 1 );
 	}
 
 	/**
@@ -136,36 +144,41 @@ final class RankMath extends AbstractIntegration {
 	public function filter_image( $image ) {
 		$card = $this->card_for_current( ! empty( $image ) );
 
+		$this->supplied = $card;
+
 		return null === $card ? $image : $card->url;
 	}
 
 	/**
-	 * Reports our card's width.
+	 * Describes our card.
 	 *
-	 * @since 0.1.0
+	 * Rank Math keeps only the URL of a replaced image, and prints no size for an image
+	 * it knows nothing about.
 	 *
-	 * @param mixed $width Incoming width.
+	 * @since 1.0.0
 	 *
-	 * @return mixed Our width, or the incoming value.
+	 * @param mixed $image Incoming image: url, and optionally width, height, alt and type.
+	 *
+	 * @return mixed The image with our card's details, or the incoming value.
 	 */
-	public function filter_width( $width ) {
-		$card = $this->card_for_current();
+	public function filter_image_array( $image ) {
+		$card = $this->supplied;
 
-		return null === $card || ! $card->has_dimensions() ? $width : $card->width;
-	}
+		if ( null === $card || ! is_array( $image ) || ( $image['url'] ?? '' ) !== $card->url ) {
+			return $image;
+		}
 
-	/**
-	 * Reports our card's height.
-	 *
-	 * @since 0.1.0
-	 *
-	 * @param mixed $height Incoming height.
-	 *
-	 * @return mixed Our height, or the incoming value.
-	 */
-	public function filter_height( $height ) {
-		$card = $this->card_for_current();
+		$image['type'] = $card->mime;
 
-		return null === $card || ! $card->has_dimensions() ? $height : $card->height;
+		if ( $card->has_dimensions() ) {
+			$image['width']  = $card->width;
+			$image['height'] = $card->height;
+		}
+
+		if ( '' !== $card->alt ) {
+			$image['alt'] = $card->alt;
+		}
+
+		return $image;
 	}
 }
